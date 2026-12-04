@@ -77,6 +77,7 @@ def apply() -> None:
     _patch_update_check()
     _patch_timers()
     ankiconnect.install()
+    _patch_type_answer()
     _patch_page_html()
     _patch_editor_media()
     _patch_combo_popup()
@@ -905,6 +906,23 @@ def _patch_timers() -> None:
                 timer.stop()
 
     AnkiQt.setup_timers = without_signal_timer
+
+
+def _patch_type_answer() -> None:
+    """Android's WebView gives a one-line field the keyboard action "Next"
+    when something focusable follows it in the page, and the keyboard's
+    Enter key then moves the focus instead of sending Enter: the typed answer
+    was never checked (issue #37). Ask for "Go", which sends Enter."""
+    from aqt.reviewer import Reviewer
+
+    question_filter = Reviewer.typeAnsQuestionFilter
+
+    def with_enter_key(self, buf: str) -> str:  # type: ignore[no-untyped-def]
+        return question_filter(self, buf).replace(
+            "<input type=text id=typeans ", "<input type=text id=typeans enterkeyhint=go ", 1
+        )
+
+    Reviewer.typeAnsQuestionFilter = with_enter_key
 
 
 def _patch_page_html() -> None:
