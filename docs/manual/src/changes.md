@@ -9,6 +9,10 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
   connects ([issue #35](https://github.com/krmanik/kioku/issues/35)).
   Kioku also no longer wakes every second for nothing, and on iPhone and
   iPad a paused sound no longer wakes it 10 times a second.
+- iPhone, iPad: uses less battery after you switch back to Kioku. Until
+  something changed on screen, the system kept redrawing it at the full
+  refresh rate; Kioku now redraws its window once it is back, and the
+  system's drawing load drops from 5–7% of a processor core to under 1%.
 
 ## 0.2.12
 

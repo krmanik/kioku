@@ -189,11 +189,43 @@ def _patch_app() -> None:
         _install_fonts()
         windows.install(self)
         _install_done_bar(self)
+        if sys.platform == "ios":
+            _repaint_after_return(self)
         mediaserver.install()
         syncserver.install()
         devtools.install()
 
     aqt.AnkiApp.__init__ = init
+
+
+# after a return to the foreground, ms until each full repaint
+REPAINT_AFTER_RETURN_MS = (300, 1500, 4000, 8000)
+
+
+def _repaint_after_return(app) -> None:  # type: ignore[no-untyped-def]
+    """iOS: after Kioku comes back to the foreground, the system compositor
+    (backboardd) kept working at the display's full refresh rate for as
+    long as Kioku stayed in front, with nothing on screen changing: 5-7%
+    of a core and 120-180 wakeups/s, against under 1% and a few wakeups/s
+    once Kioku's windows are drawn again. A full repaint of the windows
+    ends that; the first ones can come too early, while the return still
+    redraws parts of the window, so repaint a few times over the first
+    seconds. Each repaint takes a few milliseconds."""
+    from aqt.qt import QApplication, Qt, QTimer
+
+    def repaint() -> None:
+        if QApplication.applicationState() != Qt.ApplicationState.ApplicationActive:
+            return
+        for window in QApplication.topLevelWidgets():
+            if window.isVisible():
+                window.repaint()
+
+    def on_state(state: Qt.ApplicationState) -> None:
+        if state == Qt.ApplicationState.ApplicationActive:
+            for ms in REPAINT_AFTER_RETURN_MS:
+                QTimer.singleShot(ms, repaint)
+
+    app.applicationStateChanged.connect(on_state)
 
 
 def _install_fonts() -> None:
