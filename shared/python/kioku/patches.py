@@ -56,7 +56,7 @@ def apply() -> None:
     aqt.utils._kioku_fit_tooltip = _fit_tooltip
     aqt.utils.tooltip.__code__ = _tooltip.__code__
 
-    from . import prefs
+    from . import ankiconnect, prefs
 
     prefs.install()
     _patch_app()
@@ -75,6 +75,8 @@ def apply() -> None:
     _patch_splitters()
     _patch_docks()
     _patch_update_check()
+    _patch_timers()
+    ankiconnect.install()
     _patch_page_html()
     _patch_editor_media()
     _patch_combo_popup()
@@ -880,6 +882,29 @@ def _patch_docks() -> None:
     from . import maindocks
 
     maindocks.install()
+
+
+def _patch_timers() -> None:
+    """Anki wakes Python every second so that Ctrl+C and SIGTERM reach it
+    without delay. Nobody sends those to a phone app (iOS and Android end it
+    with SIGKILL), so the timer only wakes the app for nothing: stop it."""
+    from aqt.main import AnkiQt
+    from aqt.qt import QTimer
+
+    setup_timers = AnkiQt.setup_timers
+
+    def without_signal_timer(self) -> None:  # type: ignore[no-untyped-def]
+        before = set(map(id, self.findChildren(QTimer)))
+        setup_timers(self)
+        for timer in self.findChildren(QTimer):
+            if (
+                id(timer) not in before
+                and timer.interval() == 1000
+                and not timer.isSingleShot()
+            ):
+                timer.stop()
+
+    AnkiQt.setup_timers = without_signal_timer
 
 
 def _patch_page_html() -> None:

@@ -176,10 +176,14 @@ class AVFoundationPlayer(SoundOrVideoPlayer):
             return
         if self._player is None:
             return
+        # the end-of-playback poll has nothing to see while paused: stop it
+        # instead of waking the app 10 times a second
         if self._paused:
             self._player.play()
+            self._timer.start()
         else:
             self._player.pause()
+            self._timer.stop()
         self._paused = not self._paused
 
     def seek_relative(self, secs: int) -> None:

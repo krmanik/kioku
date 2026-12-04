@@ -2,6 +2,14 @@
 
 All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
+## 0.2.13
+
+- Uses less battery with AnkiConnect installed: it checked for other apps
+  40 times a second while none was connected; it now wakes when one
+  connects ([issue #35](https://github.com/krmanik/kioku/issues/35)).
+  Kioku also no longer wakes every second for nothing, and on iPhone and
+  iPad a paused sound no longer wakes it 10 times a second.
+
 ## 0.2.12
 
 - iPad, iPhone, Android: a JSON error with a very large document no
