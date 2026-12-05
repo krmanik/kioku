@@ -325,3 +325,41 @@ def test_set_before_show_publishes_the_expected_area(manager, monkeypatch) -> No
     js = web.page().scripts().find(windows.SAFE_AREA_SCRIPT)[0].sourceCode()
     assert "'--kioku-safe-top','62px'" in js and "'--kioku-safe-bottom','34px'" in js
 
+
+
+def test_safe_area_change_lays_out_later(manager) -> None:  # type: ignore[no-untyped-def]
+    """iOS reports a safe area change while Qt creates a window's native
+    view again; a layout right then raised the title bar, whose creation
+    re-created the window: an endless recursion (TestFlight 0.2.12 crash).
+    The layout waits for the event loop, and a rotation still applies."""
+    w = shown(window())
+    assert margins(w) == (0, 62 + windows.BAR_HEIGHT, 0, 34)
+    manager.safe["margins"] = LANDSCAPE
+    w.windowHandle().safeAreaMarginsChanged.emit(LANDSCAPE)
+    assert margins(w) == (0, 62 + windows.BAR_HEIGHT, 0, 34)  # not inside the signal
+    app.processEvents()
+    assert margins(w) == (62, windows.BAR_HEIGHT, 62, 21)
+
+
+def test_message_box_limit() -> None:
+    assert windows._message_box_limit(402) == 402
+    assert windows._message_box_limit(1024) == 1024
+    assert windows._message_box_limit(1080) == 600  # iPad 9th generation, landscape
+    assert windows._message_box_limit(1366) == 886
+    assert windows._message_box_limit(2000) == 1000
+
+
+def test_message_box_text_stays_inside(manager, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """The box may be narrower than the screen (Qt's limit, 600 on a
+    landscape iPad 9th generation): its text was cut off at its right edge
+    (TestFlight 0.2.12). The offscreen screen is 800 wide, the space 1080."""
+    from aqt.qt import QMessageBox
+
+    manager.safe["margins"] = QMargins()
+    monkeypatch.setattr(windows, "_available", lambda: QRect(0, 0, 1080, 810))
+    box = QMessageBox()
+    box.setText("Turn off the add-on that caused the problem in Tools › Add-ons. " * 3)
+    box.show()
+    app.processEvents()
+    label = box.findChild(QLabel, "qt_msgbox_label")
+    assert label.geometry().right() < box.width()
