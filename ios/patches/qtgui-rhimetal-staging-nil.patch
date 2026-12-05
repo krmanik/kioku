@@ -1,0 +1,19 @@
+diff --git a/src/gui/rhi/qrhimetal.mm b/src/gui/rhi/qrhimetal.mm
+index c57a70e7..122344a8 100644
+--- a/src/gui/rhi/qrhimetal.mm
++++ b/src/gui/rhi/qrhimetal.mm
+@@ -2925,6 +2925,14 @@ void QRhiMetal::enqueueResourceUpdates(QRhiCommandBuffer *cb, QRhiResourceUpdate
+             Q_ASSERT(!utexD->d->stagingBuf[currentFrameSlot]);
+             utexD->d->stagingBuf[currentFrameSlot] = [d->dev newBufferWithLength: NSUInteger(stagingSize)
+                         options: MTLResourceStorageModeShared];
++            // Metal returns nil when it can't allocate the buffer (low memory);
++            // its contents would be null and the copy below crashed. Skip
++            // this upload: the texture keeps its old contents for a frame.
++            if (!utexD->d->stagingBuf[currentFrameSlot]) {
++                qWarning("QRhiMetal: failed to allocate a %lld byte staging buffer for a texture upload",
++                         (long long) stagingSize);
++                continue;
++            }
+ 
+             void *mp = [utexD->d->stagingBuf[currentFrameSlot] contents];
+             qsizetype curOfs = 0;

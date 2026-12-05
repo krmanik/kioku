@@ -39,6 +39,7 @@ AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY"
 if [ "${1:-}" != --upload-only ]; then
     "$ROOT/tools/fetch_deps.sh"
     "$ROOT/tools/build_qt_plugin.sh"
+    "$ROOT/tools/build_qt_gui.sh"
     "$ROOT/tools/build_rust.sh" aarch64-apple-ios
     "$ROOT/tools/gen_pyqt.sh" > /dev/null
     "$ROOT/../shared/tools/prepare_site.sh" "$ROOT/.venv/bin/python" "$ROOT/deps/sdist" "$ROOT/build/site"
