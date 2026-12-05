@@ -150,7 +150,7 @@ def test_signal_timer_stopped(monkeypatch) -> None:  # type: ignore[no-untyped-d
 
 
 
-def test_repaint_after_return(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_repaint_after_return() -> None:
     from aqt.qt import QWidget, Qt, pyqtSignal
 
     class App(QObject):
@@ -166,19 +166,15 @@ def test_repaint_after_return(monkeypatch) -> None:  # type: ignore[no-untyped-d
     window.show()
     process(0.2)
     window.paints = 0
-    monkeypatch.setattr(patches, "REPAINT_AFTER_RETURN_MS", (10, 50))
-    monkeypatch.setattr(QApplication, "applicationState", lambda: Qt.ApplicationState.ApplicationActive)
     fake = App()
     patches._repaint_after_return(fake)
     fake.applicationStateChanged.emit(Qt.ApplicationState.ApplicationInactive)
+    fake.applicationStateChanged.emit(Qt.ApplicationState.ApplicationSuspended)
     process(0.2)
     assert window.paints == 0
+    # one repaint, right away
     fake.applicationStateChanged.emit(Qt.ApplicationState.ApplicationActive)
+    assert window.paints == 1
     process(0.2)
-    assert window.paints == 2
-    # back in the background before a repaint is due: none
-    monkeypatch.setattr(QApplication, "applicationState", lambda: Qt.ApplicationState.ApplicationSuspended)
-    fake.applicationStateChanged.emit(Qt.ApplicationState.ApplicationActive)
-    process(0.2)
-    assert window.paints == 2
+    assert window.paints == 1
     window.close()

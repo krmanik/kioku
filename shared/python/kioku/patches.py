@@ -198,32 +198,28 @@ def _patch_app() -> None:
     aqt.AnkiApp.__init__ = init
 
 
-# after a return to the foreground, ms until each full repaint
-REPAINT_AFTER_RETURN_MS = (300, 1500, 4000, 8000)
+def _repaint_windows() -> None:
+    from aqt.qt import QApplication
+
+    for window in QApplication.topLevelWidgets():
+        if window.isVisible():
+            window.repaint()
 
 
 def _repaint_after_return(app) -> None:  # type: ignore[no-untyped-def]
-    """iOS: after Kioku comes back to the foreground, the system compositor
-    (backboardd) kept working at the display's full refresh rate for as
-    long as Kioku stayed in front, with nothing on screen changing: 5-7%
-    of a core and 120-180 wakeups/s, against under 1% and a few wakeups/s
-    once Kioku's windows are drawn again. A full repaint of the windows
-    ends that; the first ones can come too early, while the return still
-    redraws parts of the window, so repaint a few times over the first
-    seconds. Each repaint takes a few milliseconds."""
-    from aqt.qt import QApplication, Qt, QTimer
-
-    def repaint() -> None:
-        if QApplication.applicationState() != Qt.ApplicationState.ApplicationActive:
-            return
-        for window in QApplication.topLevelWidgets():
-            if window.isVisible():
-                window.repaint()
+    """iOS: repaint the windows once Kioku is active again after a return to
+    the foreground. On the return Qt redraws each native window while the
+    app is not active yet; iOS then stamps the frames of the child windows'
+    Metal layers with a relative time the system compositor never shows,
+    and it keeps checking them at the display's full refresh rate for as
+    long as Kioku stays in front (5-7% of a core against under 1%). A new
+    frame in each window once the app is active ends that; a repaint of
+    the top-level windows draws all of them and takes a few milliseconds."""
+    from aqt.qt import Qt
 
     def on_state(state: Qt.ApplicationState) -> None:
         if state == Qt.ApplicationState.ApplicationActive:
-            for ms in REPAINT_AFTER_RETURN_MS:
-                QTimer.singleShot(ms, repaint)
+            _repaint_windows()
 
     app.applicationStateChanged.connect(on_state)
 
