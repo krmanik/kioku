@@ -1,6 +1,7 @@
 package io.ankidesk.kioku;
 
 import android.accessibilityservice.AccessibilityServiceInfo;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
@@ -37,8 +38,19 @@ public class KiokuActivity extends QtActivity {
     /** The app shortcut "Start in Safe Mode" (res/xml/shortcuts.xml) */
     static final String ACTION_SAFE_MODE = "io.ankidesk.kioku.SAFE_MODE";
 
+    /** Qt runs in this process (it started in an earlier KiokuActivity). */
+    private static boolean qtStarted;
+    /** This process's KiokuActivity exists: Android hasn't destroyed it. */
+    static volatile boolean alive;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        if (qtStarted) {
+            restart();
+            return;
+        }
+        qtStarted = true;
+        alive = true;
         KiokuBridge.activity = this;
         File python = new File(getFilesDir(), "python");
         try {
@@ -68,6 +80,27 @@ public class KiokuActivity extends QtActivity {
             setIntent(linkIntent(getIntent()));
         }
         super.onCreate(savedInstanceState);
+    }
+
+    /**
+     * Android created KiokuActivity again while Kioku runs: it destroyed the
+     * activity in the background (short of memory; "Don't keep activities",
+     * see onDestroy) and Kioku is coming back, or a second KiokuActivity
+     * started. Qt can't move to a new activity and restarts the app
+     * (QtActivityBase.onCreate) with exit(), which runs the native exit
+     * handlers while Qt's and Python's threads still run. Start Kioku again
+     * and end this process at once instead. A file picked meanwhile is kept
+     * for the restart (KiokuPickActivity, GitHub issue #38).
+     */
+    private void restart() {
+        Log.i(TAG, "activity created again in a running process: restarting Kioku");
+        Intent intent = Intent.makeRestartActivityTask(new ComponentName(this, KiokuActivity.class));
+        // tools/run_device.sh: keep dev mode
+        if (getIntent() != null && getIntent().getBooleanExtra("dev", false)) {
+            intent.putExtra("dev", true);
+        }
+        startActivity(intent);
+        android.os.Process.killProcess(android.os.Process.myPid());
     }
 
     /**
@@ -266,8 +299,43 @@ public class KiokuActivity extends QtActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         KiokuBridge.lifecycle("resume");
-        if (!KiokuBridge.onActivityResult(requestCode, resultCode, data)) {
-            super.onActivityResult(requestCode, resultCode, data);
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    /**
+     * Android destroys the activity of an app in the background when short
+     * of memory (or with "Don't keep activities"); the app's process keeps
+     * running. Qt (QtActivityBase.onDestroy) then ends the app: it asks Qt's
+     * thread to quit and waits for it, but that thread doesn't run while
+     * Kioku is in the background, so the UI thread waited forever: a black
+     * screen that took no taps, then "Kioku isn't responding" (GitHub issue
+     * #38, while the file picker was open). Qt skips that when it keeps its
+     * state for a configuration change; mark this the same, so Qt keeps
+     * running (a sync carries on) and Kioku restarts when Android creates
+     * the activity again (restart()). Without the field (another Qt
+     * version), end the process rather than hang.
+     */
+    @Override
+    protected void onDestroy() {
+        alive = false;
+        if (!isFinishing() && !isChangingConfigurations() && !keepQtRunning()) {
+            Log.w(TAG, "activity destroyed in the background: ending Kioku");
+            android.os.Process.killProcess(android.os.Process.myPid());
+        }
+        super.onDestroy();
+    }
+
+    private boolean keepQtRunning() {
+        try {
+            java.lang.reflect.Field retain = org.qtproject.qt.android.QtActivityBase.class
+                    .getDeclaredField("m_retainNonConfigurationInstance");
+            retain.setAccessible(true);
+            retain.setBoolean(this, true);
+            Log.i(TAG, "activity destroyed in the background: Qt keeps running");
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Log.w(TAG, "can't keep Qt running", e);
+            return false;
         }
     }
 }

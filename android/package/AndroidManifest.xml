@@ -76,6 +76,14 @@
         </activity>
         <!-- kioku:// links (kioku/urlscheme.py): add notes, sync, search.
              Passed on to KiokuActivity, see KiokuLinkActivity.java -->
+        <!-- shows the system file picker and takes its result (issue #38) -->
+        <activity
+            android:name="io.ankidesk.kioku.KiokuPickActivity"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+
         <activity
             android:name="io.ankidesk.kioku.KiokuLinkActivity"
             android:theme="@android:style/Theme.NoDisplay"

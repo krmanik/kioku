@@ -1366,6 +1366,31 @@ def t_import_window():
     return f"buttons: {', '.join(buttons[:4])}"
 
 
+def t_import_resume():
+    """Android: a file picked for an import while Kioku restarted (Android
+    destroyed its activity behind the picker) opens the import screen at the
+    next start (issue #38)."""
+    if sys.platform != "android":
+        raise Skip(sys.platform)
+    from kioku_platform import files
+
+    path = os.path.join(WORK, "kioku-resume.csv")
+    with open(path, "w", encoding="utf8") as f:
+        f.write("#separator:Comma\nkioku resume one,resume back\n")
+    with open(files.PENDING_PICK, "w", encoding="utf8") as f:
+        json.dump({"paths": [path], "key": "import", "time": int(time.time())}, f)
+    check(files.resume_import(), "the pending pick was not resumed")
+    check(not os.path.exists(files.PENDING_PICK), "pending-pick.json left behind")
+    yield Until(lambda: windows_of("ImportDialog"), 15, "Import window")
+    close_extra_windows()
+    # a pick for anything else than an import is dropped
+    with open(files.PENDING_PICK, "w", encoding="utf8") as f:
+        json.dump({"paths": [path], "key": "addons", "time": int(time.time())}, f)
+    check(not files.resume_import(), "a pick for add-ons was resumed as an import")
+    check(not os.path.exists(files.PENDING_PICK), "pending-pick.json left behind")
+    return "import screen opened"
+
+
 def t_check_database():
     notes, cards = len(test_note_ids()), len(col().find_cards(f"tag:{TAG}"))
     box = in_thread(lambda: col().fix_integrity())
@@ -1866,6 +1891,7 @@ TESTS = [
     ("import-apkg", t_import_apkg),
     ("import-csv", t_import_csv),
     ("import-window", t_import_window),
+    ("import-resume", t_import_resume),
     ("check-database", t_check_database),
     ("check-media", t_check_media),
     ("sync-server", t_sync_server),

@@ -72,7 +72,7 @@ def _top_view_controller() -> Any:
     return controller
 
 
-def pick_files(name_filter: str = "*", multi: bool = False) -> list[str]:
+def pick_files(name_filter: str = "*", multi: bool = False, key: str | None = None) -> list[str]:
     picker = UIDocumentPickerViewController.alloc().initForOpeningContentTypes_asCopy_(
         _content_types(name_filter), True
     )

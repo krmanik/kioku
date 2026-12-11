@@ -2,6 +2,15 @@
 
 All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
+## Next release
+
+- Android: Kioku no longer stops responding (or closes and loses the file)
+  after a file is picked for File › Import on phones that close apps in
+  the background to save memory. If Android closed Kioku's screen while
+  the file picker was open, Kioku now starts again and opens the import
+  screen with the picked file
+  ([issue #38](https://github.com/krmanik/kioku/issues/38)).
+
 ## 0.2.13
 
 Anki 26.09.5.

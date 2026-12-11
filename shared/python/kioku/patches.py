@@ -123,7 +123,7 @@ def _current_window():  # type: ignore[no-untyped-def]
 def _get_file(parent, title, cb, filter="*", dir=None, key=None, multi=False):  # type: ignore[no-untyped-def]
     import kioku_platform
 
-    paths = kioku_platform.pick_files(filter, multi)
+    paths = kioku_platform.pick_files(filter, multi, key)
     if not paths:
         return None
     result = paths if multi else paths[0]
@@ -180,6 +180,10 @@ def _patch_app() -> None:
     packs.install()
     if sys.platform == "android":
         ankidroid.install()
+        import kioku_platform
+
+        # a file picked for an import while Kioku restarted (issue #38)
+        kioku_platform.files.resume_pending_import()
     if sys.platform in ("android", "ios"):
         ankiwebsync.install()
     original_init = aqt.AnkiApp.__init__

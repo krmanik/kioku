@@ -23,7 +23,7 @@ def _on_picked(event: dict) -> None:
 web.listen("picked", _on_picked)
 
 
-def pick_files(name_filter: str = "*", multi: bool = False) -> list[str]:
+def pick_files(name_filter: str = "*", multi: bool = False, key: str | None = None) -> list[str]:
     exts = {
         part.lstrip("*.").lower()
         for part in name_filter.replace("(", " ").replace(")", " ").replace(";", " ").split()

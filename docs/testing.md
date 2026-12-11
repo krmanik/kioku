@@ -1543,3 +1543,24 @@ triggered; the offer to close waited for an add-on's invisible modal box
 Not run: the real long-press menu on an iPhone/iPad Home Screen (the
 Simulator has no UI here) and on a phone's launcher; the web version
 (`?safe=1`, loading page link).
+
+## Import after Android destroyed Kioku's activity, Android (2026-12-11, issue #38)
+
+Galaxy M30s, Android 11, wireless adb, profile SyncTest; an apkg (89 KB,
+400 notes) and a CSV (3 rows) in Download, picked in the system picker
+with the arrow keys and Enter (it ignores `adb input tap` on files).
+
+| Test | Result |
+| --- | --- |
+| 0.2.13 build, normal: apkg ×4, CSV ×3, then Decks, Add, Browse, Stats | ✅ no problem (not reproduced) |
+| 0.2.13 build, Developer options › Don't keep activities on: apkg | ❌ run 1 black screen, no taps, "Kioku isn't responding"; run 2 Kioku restarted, import lost |
+| ANR trace (`dumpsys dropbox --print data_app_anr`) | main thread in `sem_wait` ← `QtNative.terminateQtNativeApplication` ← `QtActivityBase.onDestroy` |
+| Fixed build, setting on: apkg ×3, CSV ×2 | ✅ Qt kept running, files kept, Kioku restarted and opened the import screen each time; Import, then Decks, Add, Browse, Stats open; no ANR |
+| Fixed build, setting on: picker cancelled; Home and back | ✅ clean restart, nothing imported, no ANR |
+| Fixed build, setting off: apkg, CSV, cancel | ✅ same process (no restart), import screen as before |
+| In-app tests on the M30s: `export-apkg`, `export-csv`, `import-apkg`, `import-csv`, `import-window`, `import-resume` | ✅ 10 passed |
+| Host tests (`shared/tests/run.sh`) | ✅ 317 passed |
+
+Not run: the reporter's phone (model unknown), Android 12+ devices, the
+emulator suite.
+

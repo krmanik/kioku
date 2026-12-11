@@ -81,7 +81,6 @@ import java.util.concurrent.TimeUnit;
  */
 public class KiokuBridge {
     private static final String TAG = "Kioku";
-    private static final int PICK_FILES = 0x6b69;
 
     static Activity activity;
     private static final Handler ui = new Handler(Looper.getMainLooper());
@@ -417,7 +416,7 @@ public class KiokuBridge {
                 }
                 break;
             case "pickFiles":
-                pickFiles(a.optBoolean("multi"), a.optString("mime", "*/*"));
+                pickFiles(a.optBoolean("multi"), a.optString("mime", "*/*"), a.optString("key", ""));
                 break;
             case "moveTaskToBack":
                 activity.moveTaskToBack(true);
@@ -486,18 +485,30 @@ public class KiokuBridge {
 
     // Files ------------------------------------------------------------------
 
-    private static void pickFiles(boolean multi, String mime) {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType(mime);
-        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multi);
-        activity.startActivityForResult(intent, PICK_FILES);
+    /**
+     * Python waits for this process's pick (files.py). Not after the process
+     * died while the picker was open: the files then wait in pending-pick.json.
+     */
+    private static volatile boolean pickWaiting;
+
+    private static void pickFiles(boolean multi, String mime, String key) {
+        pickWaiting = true;
+        activity.startActivity(new Intent(activity, KiokuPickActivity.class)
+                .putExtra(KiokuPickActivity.EXTRA_MULTI, multi)
+                .putExtra(KiokuPickActivity.EXTRA_MIME, mime)
+                .putExtra(KiokuPickActivity.EXTRA_KEY, key));
     }
 
-    static boolean onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (requestCode != PICK_FILES) {
-            return false;
-        }
+    /**
+     * The picker's result (KiokuPickActivity): copies the chosen files into
+     * the cache (Python can't open content:// URIs), off the UI thread as
+     * decks can be large, then calls done on the UI thread. Python gets the
+     * paths if it waits for them and KiokuActivity is still the one Qt runs
+     * in; otherwise Android destroyed KiokuActivity (it restarts Kioku when
+     * it comes back) or the process died, and the paths go to
+     * pending-pick.json with the caller's key (files.py resumes an import).
+     */
+    static void picked(Activity picker, int resultCode, Intent data, String key, Runnable done) {
         List<Uri> uris = new ArrayList<>();
         if (resultCode == Activity.RESULT_OK && data != null) {
             ClipData clip = data.getClipData();
@@ -509,15 +520,15 @@ public class KiokuBridge {
                 uris.add(data.getData());
             }
         }
-        // copying can take a while (decks are large): not on the UI thread
+        android.content.Context context = picker.getApplicationContext();
         new Thread(() -> {
             JSONArray paths = new JSONArray();
-            File dir = new File(activity.getCacheDir(), "picked/" + System.currentTimeMillis());
+            File dir = new File(context.getCacheDir(), "picked/" + System.currentTimeMillis());
             dir.mkdirs();
             for (Uri uri : uris) {
                 try {
-                    File out = new File(dir, displayName(uri));
-                    try (InputStream in = activity.getContentResolver().openInputStream(uri);
+                    File out = new File(dir, displayName(context, uri));
+                    try (InputStream in = context.getContentResolver().openInputStream(uri);
                          OutputStream os = new FileOutputStream(out)) {
                         byte[] buffer = new byte[1 << 16];
                         int n;
@@ -530,13 +541,36 @@ public class KiokuBridge {
                     Log.e(TAG, "copying " + uri + " failed", e);
                 }
             }
-            event(obj("type", "picked", "paths", paths));
+            if (pickWaiting && KiokuActivity.alive) {
+                pickWaiting = false;
+                event(obj("type", "picked", "paths", paths));
+            } else if (paths.length() > 0) {
+                Log.i(TAG, "Kioku's activity is gone: keeping the picked files for its restart");
+                savePendingPick(context, paths, key);
+            }
+            ui.post(done);
         }).start();
-        return true;
     }
 
-    private static String displayName(Uri uri) {
-        try (Cursor c = activity.getContentResolver().query(uri,
+    static final String PENDING_PICK = "pending-pick.json";
+
+    private static void savePendingPick(android.content.Context context, JSONArray paths, String key) {
+        File file = new File(context.getFilesDir(), PENDING_PICK);
+        File tmp = new File(context.getFilesDir(), PENDING_PICK + ".tmp");
+        try (OutputStream os = new FileOutputStream(tmp)) {
+            os.write(obj("paths", paths, "key", key == null ? "" : key,
+                    "time", System.currentTimeMillis() / 1000).toString().getBytes("UTF-8"));
+        } catch (Exception e) {
+            Log.e(TAG, "saving the picked files failed", e);
+            return;
+        }
+        if (!tmp.renameTo(file)) {
+            Log.e(TAG, "saving the picked files failed: rename");
+        }
+    }
+
+    private static String displayName(android.content.Context context, Uri uri) {
+        try (Cursor c = context.getContentResolver().query(uri,
                 new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (c != null && c.moveToFirst()) {
                 String name = c.getString(0);
