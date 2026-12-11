@@ -17,6 +17,9 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 - iPhone, iPad, Android: the bottom bar no longer goes missing at launch,
   with the home screen or a long card cut off until the device was
   rotated ([issue #40](https://github.com/krmanik/kioku/issues/40)).
+- iPhone, iPad: Kioku no longer closes when iOS has no screen image to
+  draw into (low on memory); the screen keeps its last image for that
+  moment.
 
 ## 0.2.13
 

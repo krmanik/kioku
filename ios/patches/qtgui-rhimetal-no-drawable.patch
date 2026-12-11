@@ -1,0 +1,20 @@
+diff --git a/src/gui/rhi/qrhimetal.mm b/src/gui/rhi/qrhimetal.mm
+index c57a70e..380c909 100644
+--- a/src/gui/rhi/qrhimetal.mm
++++ b/src/gui/rhi/qrhimetal.mm
+@@ -3111,6 +3111,15 @@ void QRhiMetal::beginPass(QRhiCommandBuffer *cb,
+                 }
+                 if (!swapChainD->d->curDrawable) {
+                     qWarning("No drawable");
++                    // Callers record the pass anyway (the backing store
++                    // compositor calls setViewport next, which reads
++                    // currentTarget). Enter it without an encoder, so its
++                    // commands message nil and do nothing, and the frame
++                    // presents nothing.
++                    cbD->d->currentRenderPassEncoder = nil;
++                    cbD->resetPerPassState();
++                    cbD->recordingPass = QMetalCommandBuffer::RenderPass;
++                    cbD->currentTarget = rt;
+                     return;
+                 }
+                 id<MTLTexture> scTex = swapChainD->d->curDrawable.texture;
