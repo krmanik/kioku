@@ -20,6 +20,10 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 - iPhone, iPad: Kioku no longer closes when iOS has no screen image to
   draw into (low on memory); the screen keeps its last image for that
   moment.
+- iPhone, iPad: the editor's toolbar stays at the top while typing; it
+  went off the top of the screen once the keyboard opened. In the Add,
+  Edit and Browse windows the fields now end at the keyboard and scroll
+  on their own, with Tags and the buttons above the keyboard.
 
 ## 0.2.13
 

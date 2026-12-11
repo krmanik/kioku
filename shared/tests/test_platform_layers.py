@@ -265,3 +265,22 @@ def test_ios_location_guard_only_kiokus_manager(ios, monkeypatch) -> None:
         "requestWhenInUseAuthorization", "requestAlwaysAuthorization", "startUpdatingLocation",
         "requestLocation", "startMonitoringSignificantLocationChanges", "startMonitoringVisits",
     }
+
+
+def test_ios_keyboard_frame_follows_uikit(ios) -> None:  # type: ignore[no-untyped-def]
+    import importlib
+
+    keyboard = importlib.import_module("ios_kioku_platform.keyboard")
+    calls = []
+    keyboard._listeners.append(lambda: calls.append(keyboard.frame()))
+    try:
+        keyboard.update(keyboard.CHANGE, (0.0, 517.0, 430.0, 415.0))
+        assert ios.keyboard_frame() == (0.0, 517.0, 430.0, 415.0)
+        keyboard.update(keyboard.HIDE, (0.0, 932.0, 430.0, 415.0))
+        assert ios.keyboard_frame() is None
+        keyboard.update(keyboard.CHANGE, (0.0, 0.0, 0.0, 0.0))
+        assert ios.keyboard_frame() is None
+        assert calls == [(0.0, 517.0, 430.0, 415.0), None, None]
+    finally:
+        keyboard._listeners.clear()
+        keyboard._frame = None

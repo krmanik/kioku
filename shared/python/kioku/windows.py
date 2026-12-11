@@ -423,17 +423,37 @@ def _available() -> QRect:
     return avail
 
 
-def _above_keyboard(avail: QRect) -> QRect:
-    """The part of the screen the on-screen keyboard leaves free."""
+def _platform_keyboard() -> tuple[float, float, float, float] | None:
+    import kioku_platform
+
+    frame = getattr(kioku_platform, "keyboard_frame", None)
+    return frame() if frame is not None else None
+
+
+def _keyboard_rect() -> QRectF | None:
+    """The on-screen keyboard in screen coordinates, None while hidden. On
+    iOS from UIKit (kioku_platform.keyboard_frame): Qt's rectangle stays
+    empty while a page's field has the keyboard."""
+    if sys.platform == "ios":
+        frame = _platform_keyboard()
+        return QRectF(*frame) if frame is not None else None
     im = QGuiApplication.inputMethod()
     kbd = im.keyboardRectangle() if im is not None and im.isVisible() else None
     if kbd is None or kbd.isEmpty():
-        return avail
+        return None
     screen = QGuiApplication.primaryScreen()
     if sys.platform == "android" and screen is not None:
         # Android reports it in device pixels
         ratio = screen.devicePixelRatio()
         kbd = QRectF(kbd.topLeft() / ratio, kbd.size() / ratio)
+    return kbd
+
+
+def _above_keyboard(avail: QRect) -> QRect:
+    """The part of the screen the on-screen keyboard leaves free."""
+    kbd = _keyboard_rect()
+    if kbd is None or kbd.isEmpty():
+        return avail
     top = int(kbd.top())
     # a floating keyboard covers only part of the width; leave cards alone
     if kbd.width() >= avail.width() * 0.9 and avail.top() < top < avail.bottom():
@@ -446,8 +466,19 @@ def keyboard_overlap(w: QWidget) -> int:
     puts it into the window's safe area only for a moment (its insets come
     from the activity's adjustResize, then go back), so the Add window's
     buttons and tags ended up under the keyboard, after being laid out
-    above it and back. (iOS keeps its own handling.)"""
-    if sys.platform != "android":
+    above it and back.
+
+    iOS: the Add, Edit and Browse windows' editor stayed under the keyboard,
+    and WebKit scrolled the whole page to show the caret, the editor's
+    toolbar off the top with it (TestFlight feedback). With the window's
+    contents above the keyboard, only the fields scroll. The main window
+    keeps WebKit's own handling there (the reviewer's typing box)."""
+    if sys.platform == "ios":
+        import aqt
+
+        if w is getattr(aqt, "mw", None):
+            return 0
+    elif sys.platform != "android":
         return 0
     avail = _available()
     free = _above_keyboard(avail)
@@ -650,6 +681,12 @@ class WindowManager(QObject):
             for changed in (im.keyboardRectangleChanged, im.visibleChanged):
                 changed.connect(self._recenter_cards)
                 changed.connect(self._relayout_windows)
+        if sys.platform == "ios":
+            import kioku_platform
+
+            watch = getattr(kioku_platform, "watch_keyboard", None)
+            if watch is not None:
+                watch(self._keyboard_changed)
 
     def eventFilter(self, obj: QObject | None, evt: QEvent | None) -> bool:
         if evt is None or not isinstance(obj, QWidget):
@@ -809,6 +846,10 @@ class WindowManager(QObject):
         the window once more, which reports the safe area again: an endless
         recursion that crashed Kioku (stack overflow, TestFlight 0.2.12)."""
         QTimer.singleShot(0, lambda: None if sip.isdeleted(w) else self._layout(w))
+
+    def _keyboard_changed(self) -> None:
+        self._recenter_cards()
+        self._relayout_windows()
 
     def _relayout_windows(self) -> None:
         for w in QApplication.topLevelWidgets():

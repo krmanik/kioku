@@ -509,6 +509,40 @@ def t_editor_caret():
     return "caret and a backward selection kept"
 
 
+def t_editor_keyboard_toolbar():
+    """TestFlight (iPhone): typing in a field, the editor's toolbar went off
+    the top of the screen. The web view stayed under the keyboard (Qt's
+    keyboard rectangle is empty while a page's field has it) and WebKit
+    scrolled the whole page to show the caret. The window's contents now
+    end at the keyboard (windows.keyboard_overlap with UIKit's frame), so
+    only the fields scroll."""
+    if sys.platform != "ios":
+        raise Skip(sys.platform)
+    import kioku_platform
+    from kioku_platform.webview import prop
+
+    win, web, chooser, first_notetype = yield from open_editor()
+    try:
+        native = web.page()._web
+        yield Until(native.typing_focus, 10, "a field takes typing")
+        yield Until(lambda: kioku_platform.keyboard_frame() is not None, 5, "on-screen keyboard")
+        for i in range(30):
+            native.type_text(f"kioku line {i}\n")
+        yield 1
+        top = kioku_platform.keyboard_frame()[1]
+        offset = prop(prop(native.webview, "scrollView"), "contentOffset").y
+        toolbar = yield Js(web, "document.querySelector('.editor-toolbar').getBoundingClientRect().top")
+        bottom = web.mapToGlobal(web.rect().bottomLeft()).y()
+    finally:
+        yield kt(web, "away()")
+        yield 0.5
+        yield from close_editor(win, web, chooser, first_notetype)
+    check(offset == 0 and (toolbar or 0) >= 0,
+          f"page scrolled {offset} pt, toolbar at y {toolbar}")
+    check(bottom <= top + 1, f"editor ends at y {bottom}, keyboard starts at {top:.0f}")
+    return f"toolbar at {toolbar}, editor ends {bottom}, keyboard at {top:.0f}"
+
+
 def t_bottom_buttons():
     """TestFlight (iPhone SE): the deck list's bottom bar buttons (Get
     Shared, Create Deck, Import File) were desktop-sized, 32px tall with
@@ -1983,6 +2017,7 @@ TESTS = [
     ("add-window", t_add_window),
     ("editor-formatting", t_editor_formatting),
     ("editor-caret", t_editor_caret),
+    ("editor-keyboard-toolbar", t_editor_keyboard_toolbar),
     ("deck-list", t_deck_browser),
     ("page-zoom", t_page_zoom),
     ("bottom-buttons", t_bottom_buttons),

@@ -52,3 +52,41 @@ def test_fill_is_not_the_available_geometry(android) -> None:  # type: ignore[no
     handle = w.windowHandle()
     assert handle is not None and not handle.windowStates() & windows.Qt.WindowState.WindowMaximized
     w.close()
+
+
+@pytest.fixture
+def ios_keyboard(monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
+    """iPhone 15 Pro Max: 430 x 932 points, keyboard 415 tall."""
+    monkeypatch.setattr(windows.sys, "platform", "ios")
+    monkeypatch.setattr(windows, "_screen_available", lambda: QRect(0, 0, 430, 932))
+    frame = {"rect": (0.0, 517.0, 430.0, 415.0)}
+    monkeypatch.setattr(windows, "_platform_keyboard", lambda: frame["rect"])
+    return frame
+
+
+def test_ios_window_contents_end_at_the_keyboard(ios_keyboard, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    # the Add window's editor stayed under the keyboard and WebKit scrolled
+    # the page, its toolbar off the top (TestFlight feedback): Qt's own
+    # keyboard rectangle is empty while a page's field has the keyboard
+    import aqt
+
+    w = QWidget()
+    w.setGeometry(0, 0, 430, 932)
+    monkeypatch.setattr(aqt, "mw", QWidget(), raising=False)
+    assert windows.keyboard_overlap(w) == 415
+    assert windows._above_keyboard(QRect(0, 0, 430, 932)) == QRect(0, 0, 430, 517)
+    ios_keyboard["rect"] = None  # hidden
+    assert windows.keyboard_overlap(w) == 0
+    ios_keyboard["rect"] = (0.0, 877.0, 430.0, 55.0)  # hardware keyboard's bar
+    assert windows.keyboard_overlap(w) == 55
+    ios_keyboard["rect"] = (40.0, 500.0, 320.0, 300.0)  # floating (iPad)
+    assert windows.keyboard_overlap(w) == 0
+
+
+def test_ios_main_window_keeps_webkits_handling(ios_keyboard, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import aqt
+
+    mw = QWidget()
+    mw.setGeometry(0, 0, 430, 932)
+    monkeypatch.setattr(aqt, "mw", mw, raising=False)
+    assert windows.keyboard_overlap(mw) == 0

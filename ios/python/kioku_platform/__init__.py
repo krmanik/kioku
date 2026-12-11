@@ -30,6 +30,7 @@ __all__ = [
     "keep_running_in_background",
     "keep_running_in_background_status",
     "key_window",
+    "keyboard_frame",
     "open_folder",
     "pick_files",
     "save_path",
@@ -38,6 +39,7 @@ __all__ = [
     "sync_server_running",
     "tts_player",
     "watch_gamepads",
+    "watch_keyboard",
 ]
 
 HOME = os.path.expanduser("~")
@@ -162,6 +164,22 @@ def watch_gamepads(listener: Any) -> None:
     from .gamepad import watch
 
     watch(listener)
+
+
+def watch_keyboard(listener: Any) -> None:
+    """Call listener when the on-screen keyboard's frame changes (UIKit's,
+    which Qt doesn't know while a page's field has the keyboard)."""
+    from .keyboard import watch
+
+    watch(listener)
+
+
+def keyboard_frame() -> tuple[float, float, float, float] | None:
+    """The on-screen keyboard's (x, y, width, height) in screen points,
+    None while it is hidden or before watch_keyboard."""
+    from .keyboard import frame
+
+    return frame()
 
 
 def keep_awake() -> None:
