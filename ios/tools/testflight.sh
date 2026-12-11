@@ -13,6 +13,10 @@
 # The app (bundle id io.ankidesk.kioku) must exist in App Store Connect.
 # Env: KIOKU_VERSION (default: the latest v* tag), KIOKU_BUILD (default: the
 # number of commits; must grow with every upload of the same version)
+#
+# KIOKU_SIGN_PROFILE=<name of an App Store provisioning profile> signs by hand
+# instead, with the "Apple Distribution" certificate in the keychain: for CI
+# (.github/workflows/testflight.yml), where Xcode has no account to sign with.
 set -euo pipefail
 # never ship the dev-build marker (bundle_python.sh) because of an exported variable
 unset KIOKU_DEV_BUILD
@@ -33,6 +37,12 @@ VERSION=${KIOKU_VERSION:-${TAG#v}}
 BUILD_NUMBER=${KIOKU_BUILD:-$(git -C "$ROOT" rev-list --count HEAD)}
 QT=$ROOT/deps/qt/$QT_VERSION
 OUT=$ROOT/build/testflight
+PROFILE=${KIOKU_SIGN_PROFILE:-}
+if [ -n "$PROFILE" ]; then
+    SIGNING=(-DCMAKE_PROJECT_INCLUDE="$ROOT/tools/manual_signing.cmake" -DKIOKU_SIGN_PROFILE="$PROFILE")
+else
+    SIGNING=(-UCMAKE_PROJECT_INCLUDE -UKIOKU_SIGN_PROFILE)
+fi
 AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY"
       -authenticationKeyID "$APP_STORE_KEY_ID" -authenticationKeyIssuerID "$APP_STORE_ISSUER_ID")
 
@@ -57,7 +67,7 @@ if [ "${1:-}" != --upload-only ]; then
     "$ROOT/../shared/tools/cmake_fresh.sh" "$ROOT/build/xcode-dist" "$QT/ios"
     "$QT/ios/bin/qt-cmake" -S "$ROOT" -B "$ROOT/build/xcode-dist" -G Xcode \
         -DQT_HOST_PATH="$QT/macos" -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 \
-        -DKIOKU_TEAM="$TEAM" -DKIOKU_VERSION="$VERSION" -DKIOKU_BUILD="$BUILD_NUMBER" > /dev/null
+        -DKIOKU_TEAM="$TEAM" -DKIOKU_VERSION="$VERSION" -DKIOKU_BUILD="$BUILD_NUMBER" "${SIGNING[@]}" > /dev/null
 
     rm -rf "$OUT" && mkdir -p "$OUT"
     echo "Archiving Kioku $VERSION ($BUILD_NUMBER)"
@@ -88,6 +98,20 @@ if [ "${1:-}" = --archive-only ]; then
     exit 0
 fi
 
+if [ -n "$PROFILE" ]; then
+    SIGNING_OPTIONS="<key>signingStyle</key>
+    <string>manual</string>
+    <key>signingCertificate</key>
+    <string>Apple Distribution</string>
+    <key>provisioningProfiles</key>
+    <dict>
+        <key>io.ankidesk.kioku</key>
+        <string>$PROFILE</string>
+    </dict>"
+else
+    SIGNING_OPTIONS="<key>signingStyle</key>
+    <string>automatic</string>"
+fi
 cat > "$OUT/ExportOptions.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -99,8 +123,7 @@ cat > "$OUT/ExportOptions.plist" <<EOF
     <string>upload</string>
     <key>teamID</key>
     <string>$TEAM</string>
-    <key>signingStyle</key>
-    <string>automatic</string>
+    $SIGNING_OPTIONS
     <key>manageAppVersionAndBuildNumber</key>
     <false/>
 </dict>
