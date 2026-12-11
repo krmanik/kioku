@@ -70,6 +70,7 @@ def apply() -> None:
     _patch_full_screen()
     _patch_screen_edges()
     _patch_hide_bars()
+    _patch_review_redraw()
     _patch_menu_row_property()
     _patch_native_menu_bar()
     _patch_main_view_width()
@@ -369,13 +370,45 @@ def _patch_bar_heights() -> None:
     When that measurement runs while the page is still loading (seen at
     start-up while an add-on's dialog was open), it comes back empty; Anki
     then only resets the main screen, and the top bar stayed half the
-    screen tall. Measure again until the bar has a fixed height."""
+    screen tall. Measure again until the bar has a fixed height.
+
+    A measurement taken too early can also be far too tall (GitHub issue
+    #40: the bottom bar read 1014 points on an 844-point screen at launch,
+    which grew the main window past the screen and left the card no room
+    until a rotation). A bar taller than half the screen is such a
+    measurement: keep the bar's height and measure again."""
     import aqt.toolbar  # noqa: F401  (its web views override adjustHeightToFit)
-    from aqt.qt import QTimer, QWIDGETSIZE_MAX, sip
+    from aqt.qt import QApplication, QTimer, QWIDGETSIZE_MAX, sip
+    from aqt.toolbar import BottomWebView, ToolbarWebView
     from aqt.webview import AnkiWebView
 
     def unsized(web: AnkiWebView) -> bool:
         return not sip.isdeleted(web) and web.maximumHeight() >= QWIDGETSIZE_MAX
+
+    def implausible(web: AnkiWebView, height: int) -> bool:
+        if not isinstance(web, ToolbarWebView):
+            return False
+        screen = web.screen() or QApplication.primaryScreen()
+        limit = screen.geometry().height() // 2 if screen is not None else 0
+        return limit > 0 and height > limit
+
+    def remeasure(web: AnkiWebView, height: int) -> None:
+        tries = getattr(web, "_kioku_stale_tries", 0)
+        if tries >= 10:
+            logger.warning("%s keeps measuring %d px tall", type(web).__name__, height)
+            return
+        web._kioku_stale_tries = tries + 1
+        logger.info("ignoring a %d px tall %s, measuring again", height, type(web).__name__)
+        # the bar's own method: the top and bottom bars clear the min-height
+        # Anki gives their page (the main screen's height) before measuring
+        QTimer.singleShot(300, lambda: None if sip.isdeleted(web) else web.adjustHeightToFit())
+
+    def sane(web: AnkiWebView, height: int) -> bool:
+        if implausible(web, height):
+            remeasure(web, height)
+            return False
+        web._kioku_stale_tries = 0
+        return True
 
     def retry(web: AnkiWebView) -> None:
         tries = getattr(web, "_kioku_height_tries", 0)
@@ -419,9 +452,21 @@ def _patch_bar_heights() -> None:
         if qvar is None:
             QTimer.singleShot(300, lambda: retry(self))
             return
+        if not sane(self, int(qvar)):
+            return
         original_on_height(self, qvar)
 
     AnkiWebView._onHeight = on_height
+
+    # the bottom bar measures itself when it comes back during review
+    original_animate = BottomWebView.animate_height
+
+    def animate_height(self, height: int) -> None:  # type: ignore[no-untyped-def]
+        if not sane(self, int(height)):
+            return
+        original_animate(self, height)
+
+    BottomWebView.animate_height = animate_height
 
 
 def _patch_review_menu() -> None:
@@ -530,6 +575,12 @@ def _patch_hide_bars() -> None:
     from . import hidebars
 
     hidebars.apply()
+
+
+def _patch_review_redraw() -> None:
+    from . import reviewredraw
+
+    reviewredraw.apply()
 
 
 MENU_ROW_KEY = "kioku_menu_row"

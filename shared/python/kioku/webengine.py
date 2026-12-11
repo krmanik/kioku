@@ -1064,6 +1064,12 @@ class _WindowOrder(QObject):
 _window_order: _WindowOrder | None = None
 
 
+def front_window() -> QWidget | None:
+    """The top-level window the user works in, None before the first web
+    view was made."""
+    return _window_order.front() if _window_order is not None else None
+
+
 def _in_front(widget: QWidget) -> bool:
     """Whether the widget's window is the one the user works in."""
     front = _window_order.front() if _window_order is not None else None

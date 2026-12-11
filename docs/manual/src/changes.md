@@ -10,6 +10,13 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
   the file picker was open, Kioku now starts again and opens the import
   screen with the picked file
   ([issue #38](https://github.com/krmanik/kioku/issues/38)).
+- iPhone, iPad, Android: editing a card during review no longer plays its
+  audio again after every change. The card is shown again once, with the
+  changes, when the Edit window closes
+  ([issue #41](https://github.com/krmanik/kioku/issues/41)).
+- iPhone, iPad, Android: the bottom bar no longer goes missing at launch,
+  with the home screen or a long card cut off until the device was
+  rotated ([issue #40](https://github.com/krmanik/kioku/issues/40)).
 
 ## 0.2.13
 
