@@ -9,4 +9,14 @@ CACHE=$1/CMakeCache.txt
 if ! grep -q "^CMAKE_TOOLCHAIN_FILE:FILEPATH=$2/" "$CACHE"; then
     echo "$1 was configured with another Qt; configuring again"
     rm -rf "$CACHE" "$1/CMakeFiles"
+    exit 0
 fi
+# An Xcode update replaces its SDKs (iPhoneSimulator27.1.sdk becomes 27.2):
+# the cached library paths point nowhere and Qt6 finds no Gui component
+for sdk in $(grep -o '/[^][;:]*\.sdk/' "$CACHE" | sort -u); do
+    if [ ! -d "$sdk" ]; then
+        echo "$1 was configured with ${sdk%/}, now gone; configuring again"
+        rm -rf "$CACHE" "$1/CMakeFiles"
+        exit 0
+    fi
+done
