@@ -2,7 +2,7 @@
 
 All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
-## Next release
+## 0.2.14
 
 Anki 26.11.
 
