@@ -2,18 +2,15 @@
 
 All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
-## Next release
-
-- Android: Enter in the typing field of card templates made for AnkiDroid
-  (such as the Memrise templates) shows the answer again, with a keyboard
-  or the on-screen one. Kioku now has AnkiDroid's card functions
-  (showAnswer, buttonAnswerEase1–4) that these templates call
-  ([issue #37](https://github.com/krmanik/kioku/issues/37)).
-
 ## 0.2.14
 
 Anki 26.11.
 
+- Android: Enter in the typing field of card templates made for AnkiDroid
+  (such as the Memrise templates) shows the answer, with a keyboard or the
+  on-screen one; it did nothing. Kioku now has AnkiDroid's card functions
+  (showAnswer, buttonAnswerEase1–4) that these templates call
+  ([issue #37](https://github.com/krmanik/kioku/issues/37)).
 - iPhone, iPad: Kioku no longer keeps one processor core busy (a hot
   phone and fast battery drain) after it comes back from the background.
   The old local web server, whose connection iOS had closed, now stops
