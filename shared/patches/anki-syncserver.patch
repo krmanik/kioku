@@ -56,7 +56,7 @@ index 654bff924..034ff534e 100644
 --- a/pylib/rsbridge/lib.rs
 +++ b/pylib/rsbridge/lib.rs
 @@ -1,6 +1,8 @@
- // Copyright: Ankitects Pty Ltd and contributors
+ // Copyright: Anki Software, LLC and contributors
  // License: GNU AGPL, version 3 or later; http://www.gnu.org/licenses/agpl.html
  
 +mod kioku;

@@ -4,6 +4,8 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
 ## Next release
 
+Anki 26.11.
+
 - iPhone, iPad: Kioku no longer keeps one processor core busy (a hot
   phone and fast battery drain) after it comes back from the background.
   The old local web server, whose connection iOS had closed, now stops

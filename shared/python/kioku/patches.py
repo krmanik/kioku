@@ -189,8 +189,9 @@ def _patch_app() -> None:
         ankiwebsync.install()
     original_init = aqt.AnkiApp.__init__
 
-    def init(self, argv):  # type: ignore[no-untyped-def]
-        original_init(self, argv)
+    def init(self, argv, *args, **kwargs):  # type: ignore[no-untyped-def]
+        # Anki 26.11 passes force_safemode too
+        original_init(self, argv, *args, **kwargs)
         _fix_highlighted_text(self)
         _install_fonts()
         windows.install(self)
@@ -300,8 +301,9 @@ def _patch_profile_saving() -> None:
 
     original_init = aqt.AnkiApp.__init__
 
-    def init(self, argv):  # type: ignore[no-untyped-def]
-        original_init(self, argv)
+    def init(self, argv, *args, **kwargs):  # type: ignore[no-untyped-def]
+        # Anki 26.11 passes force_safemode too
+        original_init(self, argv, *args, **kwargs)
 
         def on_state(state: Qt.ApplicationState) -> None:
             if state != Qt.ApplicationState.ApplicationActive and aqt.mw is not None:
