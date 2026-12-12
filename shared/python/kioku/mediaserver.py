@@ -36,6 +36,36 @@ def current_port() -> int | None:
     return srv.getPort() if srv is not None and srv._ready.is_set() else None
 
 
+def _stop(old) -> None:
+    """End a server whose listener iOS reclaimed.
+
+    Left running, its loop spins: select() keeps reporting the dead listener
+    readable and every accept() fails at once, one core at 100% until the app
+    is quit (issue #42). Closing its sockets from this thread would race with
+    its loop thread, so stop accepting at once, then close everything from
+    the loop thread itself; with its map empty, the loop returns.
+    """
+    from waitress import wasyncore
+
+    old.accepting = False  # readable() is False: the listener leaves select()
+    done = threading.Event()
+
+    def close() -> None:
+        try:
+            old.task_dispatcher.set_thread_count(0)  # idle workers exit
+            wasyncore.close_all(old._map, ignore_all=True)
+        finally:
+            done.set()
+
+    try:
+        old.trigger.pull_trigger(close)
+    except Exception:
+        logger.exception("could not stop the old media server")
+        return
+    # a moment for the old listener to free the port, so URLs stay valid
+    done.wait(1)
+
+
 def ensure_running() -> bool:
     """Returns True if the server had to be restarted."""
     import aqt
@@ -52,11 +82,10 @@ def ensure_running() -> bool:
 
     from aqt.mediasrv import app as flask_app
 
-    # Leave the old server alone: closing its sockets from this thread races
-    # with its loop thread, and the descriptors get reused by the new server.
-    # Its listener is dead anyway. MediaServer.run() only swallows errors from
-    # that loop while is_shutdown is set.
+    # MediaServer.run() only swallows errors from the old loop while
+    # is_shutdown is set.
     srv.is_shutdown = True
+    _stop(srv.server)
     try:
         server = create_server(
             flask_app, host="127.0.0.1", port=port, clear_untrusted_proxy_headers=True

@@ -4,6 +4,11 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
 ## Next release
 
+- iPhone, iPad: Kioku no longer keeps one processor core busy (a hot
+  phone and fast battery drain) after it comes back from the background.
+  The old local web server, whose connection iOS had closed, now stops
+  when Kioku starts a new one
+  ([issue #42](https://github.com/krmanik/kioku/issues/42)).
 - Android: Kioku no longer stops responding (or closes and loses the file)
   after a file is picked for File › Import on phones that close apps in
   the background to save memory. If Android closed Kioku's screen while
