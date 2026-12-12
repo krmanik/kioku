@@ -70,6 +70,7 @@ def apply() -> None:
     _patch_full_screen()
     _patch_screen_edges()
     _patch_hide_bars()
+    _patch_ankidroid_functions()
     _patch_review_redraw()
     _patch_menu_row_property()
     _patch_native_menu_bar()
@@ -577,6 +578,12 @@ def _patch_hide_bars() -> None:
     from . import hidebars
 
     hidebars.apply()
+
+
+def _patch_ankidroid_functions() -> None:
+    from . import ankidroidjs
+
+    ankidroidjs.apply()
 
 
 def _patch_review_redraw() -> None:
