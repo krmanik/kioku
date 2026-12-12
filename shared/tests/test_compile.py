@@ -10,7 +10,7 @@ import os
 import pytest
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
-DIRS = ("shared/python", "ios/python", "android/python", "web/python")
+DIRS = ("shared/python", "ios/python", "android/python", "web/python", "termux/rootfs-overlay")
 
 
 def _sources() -> list[str]:
