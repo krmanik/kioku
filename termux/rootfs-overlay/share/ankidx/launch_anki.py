@@ -132,7 +132,7 @@ import aqt.preferences  # noqa: E402
 import aqt.update  # noqa: E402
 import aqt.utils  # noqa: E402
 from aqt import gui_hooks  # noqa: E402
-from aqt.qt import QDesktopServices, QObject, QUrl, pyqtSlot  # noqa: E402
+from aqt.qt import QDesktopServices, QObject, QUrl, pyqtSlot, qInstallMessageHandler  # noqa: E402
 
 # Anki's update prompts offer desktop Anki's download page (the check at
 # startup) or its installer (Tools > Check for Updates): Yes opens Kioku's
@@ -160,6 +160,25 @@ def update_global(self) -> None:  # type: ignore[no-untyped-def]
 
 aqt.preferences.Preferences.setup_global = setup_global
 aqt.preferences.Preferences.update_global = update_global
+
+_setup_gl = aqt.setupGL
+
+
+def setup_gl(*args, **kwargs):  # type: ignore[no-untyped-def]
+    """Anki's Qt message handler takes "Failed to create RHI" (Anki 26.11)
+    for a broken graphics driver: it shows "Error loading 'software' graphics
+    driver ... try the next driver" and saves the next one. With no OpenGL
+    here Qt reports that at every start, and software is the only driver
+    (video_driver above). Keep Anki's log line, without the box."""
+    _setup_gl(*args, **kwargs)
+
+    def log_only(category, context, message):  # type: ignore[no-untyped-def]
+        print(f"Qt {category.name}: {message}")
+
+    qInstallMessageHandler(log_only)
+
+
+aqt.setupGL = setup_gl
 
 
 class UrlOpener(QObject):
