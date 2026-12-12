@@ -2,6 +2,14 @@
 
 All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
+## Next release
+
+- Android: Enter in the typing field of card templates made for AnkiDroid
+  (such as the Memrise templates) shows the answer again, with a keyboard
+  or the on-screen one. Kioku now has AnkiDroid's card functions
+  (showAnswer, buttonAnswerEase1–4) that these templates call
+  ([issue #37](https://github.com/krmanik/kioku/issues/37)).
+
 ## 0.2.14
 
 Anki 26.11.
