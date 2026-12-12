@@ -4,7 +4,10 @@
 # screen and sound to the browser and sends back the keyboard and mouse.
 # Everything Anki keeps (profiles, collections, media, add-ons, backups) is
 # in /config/Anki2.
-FROM ghcr.io/linuxserver/baseimage-selkies:debiantrixie
+# Pinned: the base image's Selkies 2.3.0 build (debiantrixie-...-ls155,
+# 2026-12-04) has its own window manager instead of labwc, and no
+# /defaults/labwc.xml for the window rules below.
+FROM ghcr.io/linuxserver/baseimage-selkies:debiantrixie-7f8aa92e-ls154
 
 ARG ANKI_PY_VERSION
 
