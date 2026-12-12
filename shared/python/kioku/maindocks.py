@@ -117,7 +117,7 @@ class MainDocks(QObject):
             event.type() == QEvent.Type.Resize
         ):
             self.settled.start()
-        elif obj in self.buttons and event is not None and event.type() in (
+        elif obj in getattr(self, "buttons", ()) and event is not None and event.type() in (
             QEvent.Type.Resize,
             QEvent.Type.Show,
         ):
