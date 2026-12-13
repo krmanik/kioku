@@ -110,6 +110,7 @@ Anki itself is in [Anki's manual](https://docs.ankiweb.net/).
 | --- | --- | --- |
 | iOS | `cd ios && tools/build.sh` ([ios/README.md](ios/README.md)) | `shared/tests/run.sh` (the Python layer, on the host) |
 | Android, native | `cd android && tools/build.sh` | same |
+| Kioku RWKV (Android, experimental: FSRS-7 and RWKV from an Anki fork, [issue #26](https://github.com/krmanik/kioku/issues/26)) | `cd android && KIOKU_FLAVOR=rwkv tools/build.sh`, a separate app ([`shared/rwkv.env`](shared/rwkv.env)) | `KIOKU_FLAVOR=rwkv shared/tools/apptest.py android` |
 | Android, Termux | [termux/docs/building.md](termux/docs/building.md) | [termux/docs/](termux/docs/) |
 | Web | [web/README.md](web/README.md#quick-start) | `web/tools/test/smoke.py` |
 | Docker | `docker build --build-arg ANKI_PY_VERSION=… desktop` ([desktop/README.md](desktop/README.md)) | `desktop/test/run.sh` |

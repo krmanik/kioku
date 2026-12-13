@@ -3,7 +3,8 @@
 # (skipping what is already there) and set up the host Python venv with sip.
 #   deps/qt/<ver>/{android_arm64_v8a,<host>}  Qt for Android and its host tools
 #   deps/python-android-<ver>                 Anki's Python for Android (tools/build_python.sh)
-#   deps/anki                                 Anki source (for rsbridge)
+#   deps/anki                                 Anki source (for rsbridge;
+#                                             deps/anki-rwkv for Kioku RWKV)
 #   deps/sdist/*                              PyQt6, PyQt6-sip, orjson, rpds-py, markupsafe
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -45,7 +46,7 @@ done
 
 # Anki at ANKI_TAG with shared/patches/ applied; Kioku runs its sync server
 # on a thread it can stop and start again (Preferences > Advanced)
-"$ROOT/../shared/tools/anki_source.sh" "$DEPS/anki"
+"$ROOT/../shared/tools/anki_source.sh" "$DEPS/${ANKI_SRC_NAME:-anki}"
 
 sdist() {  # sdist <pypi name> <version> <unpacked dir>
     [ -d "sdist/$3" ] && return
