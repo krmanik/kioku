@@ -16,6 +16,11 @@ endforeach()
 
 set(KIOKU_VERSION "${ANKI_PY_VERSION}" CACHE STRING "App version shown in Settings")
 set(KIOKU_BUILD "1" CACHE STRING "Build number (CFBundleVersion)")
+# Kioku RWKV (shared/rwkv.env): another app, built on the fork in deps/anki-rwkv
+set(KIOKU_ANKI_SRC_NAME "anki" CACHE STRING "Anki source folder in deps/")
+set(KIOKU_APP_ID "io.ankidesk.kioku" CACHE STRING "Bundle identifier")
+set(KIOKU_APP_NAME "Kioku" CACHE STRING "App name under the icon")
+set(KIOKU_SITE "${CMAKE_SOURCE_DIR}/build/site" CACHE PATH "site-packages folder to bundle")
 
 set(DEPS ${CMAKE_SOURCE_DIR}/deps)
 set(PYTHON_XCFRAMEWORK ${DEPS}/python-ios/Python.xcframework)
@@ -40,7 +45,7 @@ target_compile_options(pyqt6_sip PRIVATE -w)
 
 # Rust extension modules, built as static libraries by tools/build_rust.sh
 set(RUST_LIBS
-    ${DEPS}/anki/target/${RUST_TARGET}/release/librsbridge.a
+    ${DEPS}/${KIOKU_ANKI_SRC_NAME}/target/${RUST_TARGET}/release/librsbridge.a
     ${DEPS}/sdist/orjson-${ORJSON_VERSION}/target/${RUST_TARGET}/release/liborjson.a
     ${DEPS}/sdist/rpds_py-${RPDS_VERSION}/target/${RUST_TARGET}/release/librpds.a
 )
@@ -79,11 +84,11 @@ target_link_libraries(Kioku PRIVATE
 set_target_properties(Kioku PROPERTIES
     OUTPUT_NAME Kioku
     MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/src/Info.plist.in
-    MACOSX_BUNDLE_GUI_IDENTIFIER io.ankidesk.kioku
-    MACOSX_BUNDLE_BUNDLE_NAME Kioku
+    MACOSX_BUNDLE_GUI_IDENTIFIER ${KIOKU_APP_ID}
+    MACOSX_BUNDLE_BUNDLE_NAME ${KIOKU_APP_NAME}
     MACOSX_BUNDLE_BUNDLE_VERSION ${KIOKU_BUILD}
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${KIOKU_VERSION}
-    XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER io.ankidesk.kioku
+    XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER ${KIOKU_APP_ID}
     XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET 17.0
     XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
     XCODE_ATTRIBUTE_ENABLE_BITCODE NO
@@ -105,5 +110,5 @@ set_target_properties(Kioku PROPERTIES
 # bundle, turning extension modules into signed frameworks.
 add_custom_command(TARGET Kioku POST_BUILD
     COMMAND ${CMAKE_SOURCE_DIR}/tools/bundle_python.sh
-            ${PYTHON_SLICE} ${CMAKE_SOURCE_DIR}
+            ${PYTHON_SLICE} ${CMAKE_SOURCE_DIR} ${KIOKU_APP_ID} ${KIOKU_SITE}
     VERBATIM)

@@ -7,11 +7,14 @@
 #
 # Env: KIOKU_DEV_BUILD=1 marks a development build (run_device.sh, run_sim.sh):
 # only it accepts the Documents/.kioku-dev file (kioku_platform.dev_allowed)
-# Usage: bundle_python.sh <Python.xcframework slice> <ios folder>
+# Usage: bundle_python.sh <Python.xcframework slice> <ios folder> [bundle id] [site-packages]
 set -euo pipefail
 
 SLICE=$1
 ROOT=$2
+# the extension modules' frameworks are named under the app's bundle id
+APP_ID=${3:-io.ankidesk.kioku}
+SITE=${4:-$2/build/site}
 APP=$CODESIGNING_FOLDER_PATH
 XCFRAMEWORK=$(dirname "$SLICE")
 SIGN_ID=${EXPANDED_CODE_SIGN_IDENTITY:-}
@@ -36,7 +39,7 @@ rsync -a "$SLICE/lib-arm64/" "$APP/python/lib/" --exclude 'libpython*.dylib' --e
 rsync -a --delete --exclude '__pycache__' "$ROOT/../shared/python/" "$APP/app/"
 rsync -a --exclude '__pycache__' "$ROOT/python/" "$APP/app/"
 rsync -a --delete --delete-excluded --exclude '__pycache__' --exclude-from="$EXCLUDES" \
-    --exclude-from="$PACK_EXCLUDES" "$ROOT/build/site/" "$APP/app_packages/"
+    --exclude-from="$PACK_EXCLUDES" "$SITE/" "$APP/app_packages/"
 
 install_so() {
     local full=$1 base=$2
@@ -49,7 +52,7 @@ install_so() {
     cp "$XCFRAMEWORK/build/iOS-dylib-Info-template.plist" "$APP/$fw/Info.plist"
     plutil -replace CFBundleExecutable -string "$modname" "$APP/$fw/Info.plist"
     plutil -replace CFBundleIdentifier -string \
-        "io.ankidesk.kioku.$(echo "$modname" | tr _ -)" "$APP/$fw/Info.plist"
+        "$APP_ID.$(echo "$modname" | tr _ -)" "$APP/$fw/Info.plist"
     mv "$full" "$APP/$fw/$modname"
     # local symbols only (exported ones, PyInit_*, stay)
     strip -x "$APP/$fw/$modname" 2>/dev/null || true
