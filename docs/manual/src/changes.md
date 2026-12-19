@@ -2,6 +2,12 @@
 
 All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
+## Next release
+
+- iPad, iPhone: fixed a crash when iOS cancelled a touch (for example
+  with a system gesture) on a button that opens a dialog, and the dialog
+  was then tapped.
+
 ## 0.2.14
 
 Anki 26.11.

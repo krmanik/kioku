@@ -22,8 +22,8 @@ fi
 if [ ! -d "$SRC" ]; then
     git -c advice.detachedHead=false clone -q --depth 1 --branch "v$QT_VERSION" --filter=blob:none --sparse \
         https://github.com/qt/qtbase.git "$SRC"
-    git -C "$SRC" sparse-checkout set src/gui/rhi
 fi
+git -C "$SRC" sparse-checkout set src/gui/rhi src/gui/kernel
 git -C "$SRC" checkout -q -- .
 for p in "$ROOT/patches/"qtgui-*.patch; do
     git -C "$SRC" apply "$p"

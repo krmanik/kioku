@@ -1762,6 +1762,99 @@ def t_symbol_glyphs():
     return "all drawn"
 
 
+_FAKE_TOUCH = {}
+
+
+def _fake_touch(x: float, y: float):
+    """A UITouch whose location in any view is (x, y), for Qt's touch handlers
+    (QUIView reads only type and locationInView:)."""
+    from rubicon.objc import NSInteger, ObjCClass, objc_method
+    from rubicon.objc.types import CGPoint
+
+    if "cls" not in _FAKE_TOUCH:
+        points = _FAKE_TOUCH["points"] = {}
+
+        # this module's annotations are strings (from __future__), which
+        # rubicon would look up in its globals: give the types themselves
+        def touch_type(self):
+            return 0  # UITouchTypeDirect
+
+        def location(self, view):
+            return CGPoint(*points.get(self.ptr.value, (0, 0)))
+
+        touch_type.__annotations__ = {"return": NSInteger}
+        location.__annotations__ = {"return": CGPoint}
+
+        class KiokuTestTouch(ObjCClass("UITouch")):
+            type = objc_method(touch_type)
+            locationInView_ = objc_method(location)
+
+        _FAKE_TOUCH["cls"] = KiokuTestTouch
+    touch = _FAKE_TOUCH["cls"].alloc().init()
+    _FAKE_TOUCH["points"][touch.ptr.value] = (x, y)
+    return touch
+
+
+def t_touch_cancel_dialog():
+    """TestFlight (iPads, 3 reports): a crash in Qt's processTouchEvent.
+    When UIKit cancels a touch, Qt sends a mouse release for each touch it
+    turned into mouse events, iterating its list of them. A release that
+    clicks a button whose slot opens a dialog (exec()) runs a nested event
+    loop, and a tap in that dialog clears the list, so the iteration went on
+    through freed memory (ios/patches/qtgui-touchcancel-synth-copy.patch).
+    Crashed the app before the fix."""
+    if sys.platform != "ios":
+        raise Skip("UIKit touches (Android: QtGui not patched)")
+    from aqt.qt import QDialog, QPushButton, QVBoxLayout
+    from rubicon.objc import ObjCClass, ObjCInstance, objc_id
+
+    def view(w):
+        return ObjCInstance(objc_id(int(w.winId())))
+
+    NSSet = ObjCClass("NSSet")
+    events = []
+    outer = QDialog(mw)
+    button = QPushButton("Open", outer)
+    button.setMinimumHeight(120)
+    QVBoxLayout(outer).addWidget(button)
+    outer.resize(400, 300)
+
+    def open_inner():
+        events.append("clicked")
+        inner = QDialog(mw)
+        inner.resize(300, 200)
+
+        def tap():
+            v, taps = view(inner), NSSet.setWithObject_(_fake_touch(50, 50))
+            v.touchesBegan_withEvent_(taps, None)
+            QTimer.singleShot(150, lambda: (v.touchesEnded_withEvent_(taps, None),
+                                            events.append("inner tap"),
+                                            QTimer.singleShot(300, inner.accept)))
+
+        QTimer.singleShot(300, tap)
+        inner.exec()
+        events.append("inner closed")
+
+    button.clicked.connect(open_inner)
+    outer.show()
+    try:
+        yield Until(lambda: outer.windowHandle() and outer.windowHandle().isExposed(), 5, "dialog shown")
+        yield 0.3
+        center = button.geometry().center()
+        touches = NSSet.setWithObject_(_fake_touch(center.x(), center.y()))
+        v = view(outer)
+        v.touchesBegan_withEvent_(touches, None)
+        yield Until(button.isDown, 5, "button pressed by the touch")
+        v.touchesCancelled_withEvent_(touches, None)
+        yield Until(lambda: "inner closed" in events, 10, "the inner dialog opened, tapped and closed")
+        yield 0.5
+    finally:
+        outer.close()
+        outer.deleteLater()
+    check(events == ["clicked", "inner tap", "inner closed"], f"events {events}")
+    return "cancel's release opened a dialog, tapped in it; no crash"
+
+
 def t_accessibility():
     """Issue #22: with an accessibility service on that is not a screen
     reader (password managers, Xiaomi's and Samsung's system services), Qt's
@@ -2054,6 +2147,7 @@ TESTS = [
     ("main-keyboard-bar", t_main_keyboard_bar),
     ("keyboard-window-size", t_keyboard_window_size),
     ("symbol-glyphs", t_symbol_glyphs),
+    ("touch-cancel-dialog", t_touch_cancel_dialog),
     ("accessibility", t_accessibility),
     ("ankiweb-service", t_ankiweb_service),
     ("addon-window", t_addon_window),
