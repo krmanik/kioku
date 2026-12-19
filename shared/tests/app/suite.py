@@ -1414,6 +1414,46 @@ def t_deck_options():
     return f"{inputs} inputs, page/window width {width}"
 
 
+def t_filtered_deck_keyboard():
+    """TestFlight (iPad, landscape): after a field of the filtered deck
+    dialog had the keyboard, its buttons were gone. The keyboard's margin
+    made the layout's minimum height more than the screen's, and Qt grew
+    the window past the screen's bottom, where it stayed after the keyboard
+    closed (windows._keyboard_room). A keyboard as tall as a landscape
+    iPad's, relative to the screen, is reported to Kioku here."""
+    if sys.platform != "ios":
+        raise Skip("UIKit's keyboard frame (kioku_platform.keyboard)")
+    from aqt.filtered_deck import FilteredDeckConfigDialog
+    from aqt.qt import QDialogButtonBox
+
+    from kioku_platform import keyboard
+
+    dialog = FilteredDeckConfigDialog(mw, search=f"deck:\"{DECK}\"")
+    try:
+        yield Until(lambda: dialog.isVisible() and dialog.width() > 600, 10, "the dialog fills the screen")
+        dialog.form.resched.setChecked(False)  # shows the preview delays
+        dialog.form.secondFilter.setChecked(True)
+        dialog.form.allow_empty.setFocus()
+        yield 1
+        screen = dialog.screen().availableGeometry()
+        content = dialog.layout().minimumSize().height()
+        top = int(content * 0.6)  # above it: 60% of what the contents need
+        keyboard.update(keyboard.CHANGE, (0.0, float(top), float(screen.width()), float(screen.height() - top)))
+        yield 0.5
+        open_height = dialog.height()
+        keyboard.update(keyboard.HIDE, None)
+        yield 0.5
+        buttons = dialog.findChild(QDialogButtonBox)
+        bottom = buttons.mapTo(dialog, buttons.rect().bottomLeft()).y()
+    finally:
+        keyboard.update(keyboard.HIDE, None)
+        dialog.reject()
+    check(open_height <= screen.height(), f"window {open_height} tall with the keyboard, screen {screen.height()}")
+    check(dialog.height() <= screen.height() and bottom < screen.height(),
+          f"after the keyboard: window {dialog.height()}, buttons end at {bottom}, screen {screen.height()}")
+    return f"window {open_height} with the keyboard, buttons end at {bottom} after (screen {screen.height()})"
+
+
 def t_export_apkg():
     from anki.collection import DeckIdLimit, ExportAnkiPackageOptions
 
@@ -2130,6 +2170,7 @@ TESTS = [
     ("media-server", t_review_picture),
     ("statistics", t_stats),
     ("deck-options", t_deck_options),
+    ("filtered-deck-keyboard", t_filtered_deck_keyboard),
     ("export-apkg", t_export_apkg),
     ("export-csv", t_export_csv),
     ("export-window", t_export_window),

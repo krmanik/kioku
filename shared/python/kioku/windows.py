@@ -487,6 +487,21 @@ def keyboard_overlap(w: QWidget) -> int:
     return max(0, min(w.geometry().bottom(), avail.bottom()) - free.bottom())
 
 
+def _keyboard_room(w: QWidget, margins: int) -> int:
+    """How much of a window's bottom the keyboard's margin may take: what
+    its contents leave above their minimum height. Qt makes a window's
+    minimum height its layout's, margins included; with the whole keyboard
+    as a margin that was more than a landscape iPad's height, and Qt grew
+    the filtered deck dialog past the screen's bottom, its buttons with it.
+    It stayed that tall after the keyboard closed (TestFlight). Contents
+    that don't fit above the keyboard stay under it."""
+    layout = w.layout()
+    if layout is None:
+        return 1 << 30
+    height = min(w.height(), _available().height())
+    return max(0, height - margins - layout.minimumSize().height())
+
+
 def _overhang(w: QWidget) -> int:
     """The part of w below the available geometry (_fill's extra pixel)."""
     if sys.platform != "android":
@@ -824,11 +839,14 @@ class WindowManager(QObject):
         keep = QMargins() if edge else QMargins(safe)
         if titled:
             keep.setTop(safe.top() + BAR_HEIGHT)
+        top = keep.top() + own[1]
+        below = own[3] + _overhang(w)
+        kbd = min(keyboard_overlap(w), _keyboard_room(w, top + below))
         margins = (
             keep.left() + own[0],
-            keep.top() + own[1],
+            top,
             keep.right() + own[2],
-            max(keep.bottom(), keyboard_overlap(w)) + own[3] + _overhang(w),
+            max(keep.bottom(), kbd) + below,
         )
         current = w.contentsMargins()
         if (current.left(), current.top(), current.right(), current.bottom()) != margins:
