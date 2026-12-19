@@ -1564,3 +1564,26 @@ with the arrow keys and Enter (it ignores `adb input tap` on files).
 Not run: the reporter's phone (model unknown), Android 12+ devices, the
 emulator suite.
 
+
+## Kioku RWKV, Android emulator (2026-12-13, issue #26)
+
+A separate app (`io.ankidesk.kioku.rwkv`, `KIOKU_FLAVOR=rwkv`) on
+the Anki fork in `ANKI_REPO`, release `26.11b1+fsrs7.build.124` (FSRS-7,
+RWKV-Curve, RWKV-Instant). Emulator `Kioku_API33`, next to the regular app.
+
+| Test | Result |
+| --- | --- |
+| Build: fork's `aqt`/`anki` wheels from its source, Rust core for arm64, APK | ✅ 126 MB (regular 95 MB; the RWKV models bundled: 32 MB) |
+| Start, first run, deck list, `aqt.rwkv_scheduler` imports | ✅ Anki 26.11b1+fsrs7, Qt 6.11.2, PyQt 6.11.0, Python 3.13.18 |
+| The fork's "Help improve review scheduling" invitation at start | shown full screen; the test harness used to accept every dialog, which started an upload of the (empty) test profile; it did not finish. The harness now answers Later |
+| In-app suite, before the fixes | ❌ review, review-edit, gamepad: the fork ignores Show Answer until the page reports the card painted |
+| `bridgeCommand is not a function` on the review screen | ❌ the fork reports each painted card at once, before Kioku's channel was up; the report was lost and the reviewer kept ignoring Show Answer. Fixed for every page: early `pycmd`/`bridgeCommand` calls wait in a queue (`webscripts.BRIDGE_QUEUE`) |
+| In-app suite, after: 4 full runs | ✅ 45 passed (last run); review-edit failed in 3 runs (question never painted, `qa_transition_active` left on), never in targeted runs; open |
+| Crash sweep | ✅ 22/22 |
+| sync-server "hang" | not a bug: runs with `--no-launch` skip the notification permission grant, and the permission prompt covered the app |
+| One run froze opening the Export window (`QOpenGLContext::makeCurrent` waiting for a surface) | Qt for Android, not the fork; not seen again |
+| Regular Kioku 26.11 with the same changes | ✅ 67 passed, sweep 22/22 |
+| Host tests (`shared/tests/run.sh`) | ✅ 401 passed |
+
+Not run: the M30s or any phone, iOS, AnkiWeb sync with the fork, memory with
+a large collection.

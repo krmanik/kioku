@@ -5,6 +5,9 @@
 # Env: KIOKU_DEVICE  device id (default: the first connected iPhone)
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+# KIOKU_FLAVOR=rwkv: Kioku RWKV (shared/rwkv.env)
+source "$ROOT/../shared/versions.env"
+APP_ID=${KIOKU_APP_ID:-io.ankidesk.kioku}
 DEV=${KIOKU_DEVICE:-$(xcrun devicectl list devices 2>/dev/null | grep physical \
     | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)}
 LOG=$ROOT/build/device-logs/kioku.log
@@ -14,7 +17,7 @@ crashes() {
 }
 fetch() {
     xcrun devicectl device copy from --device "$DEV" --domain-type appDataContainer \
-        --domain-identifier io.ankidesk.kioku --source Documents/kioku.log \
+        --domain-identifier "$APP_ID" --source Documents/kioku.log \
         --destination "$LOG" > /dev/null 2>&1
 }
 BEFORE=$(crashes)

@@ -7,11 +7,12 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 source "$ROOT/../shared/versions.env"
 TARGET=${1:-aarch64-apple-ios}
+ANKI=$ROOT/deps/${ANKI_SRC_NAME:-anki}
 export IPHONEOS_DEPLOYMENT_TARGET=16.0
 
 # Anki pins its toolchain (rust-toolchain.toml); orjson needs a newer rustc
 # than that, so it uses nightly.
-ANKI_TOOLCHAIN=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "$ROOT/deps/anki/rust-toolchain.toml")
+ANKI_TOOLCHAIN=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "$ANKI/rust-toolchain.toml")
 for toolchain in "$ANKI_TOOLCHAIN" nightly stable; do
     rustup toolchain install --profile minimal "$toolchain" >/dev/null
     rustup target add --toolchain "$toolchain" "$TARGET" >/dev/null
@@ -19,13 +20,13 @@ done
 export PROTOC=${PROTOC:-$(command -v protoc)}
 
 # rsbridge refuses to load unless its build hash matches the Python package's
-mkdir -p "$ROOT/deps/anki/out"
-HASH=$(git -C "$ROOT/deps/anki" rev-parse --short=8 HEAD)
+mkdir -p "$ANKI/out"
+HASH=$(git -C "$ANKI" rev-parse --short=8 HEAD)
 # rewriting it unchanged would still rebuild the whole core
-[ "$(cat "$ROOT/deps/anki/out/buildhash" 2>/dev/null)" = "$HASH" ] \
-    || echo "$HASH" > "$ROOT/deps/anki/out/buildhash"
+[ "$(cat "$ANKI/out/buildhash" 2>/dev/null)" = "$HASH" ] \
+    || echo "$HASH" > "$ANKI/out/buildhash"
 
-cd "$ROOT/deps/anki"
+cd "$ANKI"
 # link-time optimization, as Anki's release-lto profile: the translations are
 # generated as consts, which without it end up in the binary twice (~8 MB)
 CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 \

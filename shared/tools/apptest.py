@@ -39,17 +39,23 @@ import xml.etree.ElementTree as ET
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SUITE = os.path.join(ROOT, "shared", "tests", "app", "suite.py")
 SMOKE = os.path.join(ROOT, "ios", "tools", "smoke.py")
-APP_ID = "io.ankidesk.kioku"
 REPORTS = os.path.join(ROOT, "build", "test-reports")
 
 
 def versions() -> dict[str, str]:
+    """shared/versions.env, with KIOKU_FLAVOR=rwkv shared/rwkv.env over it
+    (Kioku RWKV, a separate app)."""
+    files = ["versions.env"] + (["rwkv.env"] if os.environ.get("KIOKU_FLAVOR") == "rwkv" else [])
     out = {}
-    with open(os.path.join(ROOT, "shared", "versions.env"), encoding="utf8") as f:
-        for line in f:
-            if m := re.match(r"^([A-Z0-9_]+)=(.*)$", line.strip()):
-                out[m[1]] = m[2].strip('"')
+    for name in files:
+        with open(os.path.join(ROOT, "shared", name), encoding="utf8") as f:
+            for line in f:
+                if m := re.match(r"^([A-Z0-9_]+)=(.*)$", line.strip()):
+                    out[m[1]] = m[2].strip('"')
     return out
+
+
+APP_ID = versions().get("KIOKU_APP_ID", "io.ankidesk.kioku")
 
 
 def run(args: list[str], **kw) -> subprocess.CompletedProcess:
@@ -91,7 +97,7 @@ class Android(Target):
         self.sh("pm", "grant", APP_ID, "android.permission.POST_NOTIFICATIONS")
         self.sh("am", "force-stop", APP_ID)
         self.sh(f"mkdir -p {self.docs} && touch {self.docs}/.kioku-dev")
-        self.sh("am", "start", "-n", f"{APP_ID}/.KiokuActivity", "--ez", "dev", "true")
+        self.sh("am", "start", "-n", f"{APP_ID}/io.ankidesk.kioku.KiokuActivity", "--ez", "dev", "true")
 
     def put(self, local: str, rel: str) -> bool:
         return run(self.adb + ["push", local, f"{self.docs}/{rel}"]).returncode == 0
@@ -234,6 +240,10 @@ def _answer():
         elif mw is not None and w is getattr(mw, "profileDiag", None):
             mw.profileForm.profiles.setCurrentRow(0)
             mw.onOpenProfile()
+        elif type(w).__name__ == "CampaignDialog":
+            # Kioku RWKV: the fork's invitation to donate the review history;
+            # accepting it uploads the test collection, so answer Later
+            w.reject()
         elif isinstance(w, QDialog):
             w.accept()
 QTimer.singleShot(0, _answer)
@@ -376,7 +386,8 @@ def main() -> int:
     if not args.target:
         ap.error("target required")
     target: Target = {"android": Android, "ios-sim": IosSim, "ios": Iphone}[args.target](args.device)
-    expected = versions().get("ANKI_TAG", "")
+    # the version Anki reports: its release tag, or the fork's own (rwkv.env)
+    expected = versions().get("ANKI_APP_VERSION") or versions().get("ANKI_TAG", "")
 
     print(f"== {args.target}: {'relaunching Kioku' if not args.no_launch else 'using the running app'}")
     if not args.no_launch:

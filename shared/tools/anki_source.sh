@@ -1,6 +1,7 @@
 #!/bin/bash
-# Check out Anki's source at ANKI_TAG (shared/versions.env) into <dir> and
-# apply shared/patches/anki-*.patch. Run again after ANKI_TAG changes: a
+# Check out Anki's source at ANKI_TAG (shared/versions.env) from ANKI_REPO
+# (default: Anki's own; Kioku RWKV uses a fork) into <dir> and apply
+# shared/patches/anki-*.patch. Run again after ANKI_TAG changes: a
 # checkout of another tag is replaced (its target/ is kept, so Rust rebuilds
 # incrementally), and the patches are reapplied onto clean sources when they
 # changed.
@@ -9,12 +10,13 @@ set -euo pipefail
 SHARED=$(cd "$(dirname "$0")/.." && pwd)
 source "$SHARED/versions.env"
 DIR=$1
+ANKI_REPO=${ANKI_REPO:-https://github.com/ankitects/anki}
 
 if [ "$(git -C "$DIR" describe --tags --exact-match 2> /dev/null)" != "$ANKI_TAG" ]; then
     # $DIR may hold an older checkout, or target/ alone (restored by CI's
     # Rust cache)
     rm -rf "$DIR.new"
-    git -c advice.detachedHead=false clone -q --depth 1 --branch "$ANKI_TAG" https://github.com/ankitects/anki "$DIR.new"
+    git -c advice.detachedHead=false clone -q --depth 1 --branch "$ANKI_TAG" "$ANKI_REPO" "$DIR.new"
     git -C "$DIR.new" submodule update -q --init --depth 1
     [ -d "$DIR/target" ] && mv "$DIR/target" "$DIR.new/"
     rm -rf "$DIR" && mv "$DIR.new" "$DIR"

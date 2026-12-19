@@ -12,6 +12,9 @@ endforeach()
 
 set(KIOKU_VERSION "${ANKI_PY_VERSION}" CACHE STRING "App version (versionName)")
 set(KIOKU_BUILD "1" CACHE STRING "Build number (versionCode)")
+# Kioku RWKV (shared/rwkv.env) builds on the fork in deps/anki-rwkv
+set(KIOKU_ANKI_SRC_NAME "anki" CACHE STRING "Anki source folder in deps/")
+set(KIOKU_APP_NAME "Kioku" CACHE STRING "App name")
 # a copy of package/ with assets/python.zip, made by tools/build.sh
 set(KIOKU_PACKAGE_DIR "${CMAKE_BINARY_DIR}/package" CACHE PATH "Android package sources")
 
@@ -30,7 +33,7 @@ target_compile_options(pyqt6_sip PRIVATE -w)
 
 # Rust extension modules, built as static libraries by tools/build_rust.sh
 set(RUST_LIBS
-    ${DEPS}/anki/target/${RUST_TARGET}/release/librsbridge.a
+    ${DEPS}/${KIOKU_ANKI_SRC_NAME}/target/${RUST_TARGET}/release/librsbridge.a
     ${DEPS}/sdist/orjson-${ORJSON_VERSION}/target/${RUST_TARGET}/release/liborjson.a
     ${DEPS}/sdist/rpds_py-${RPDS_VERSION}/target/${RUST_TARGET}/release/librpds.a
 )
@@ -53,7 +56,7 @@ target_link_options(Kioku PRIVATE "-Wl,--allow-multiple-definition")
 
 set_target_properties(Kioku PROPERTIES
     QT_ANDROID_PACKAGE_NAME io.ankidesk.kioku
-    QT_ANDROID_APP_NAME Kioku
+    QT_ANDROID_APP_NAME "${KIOKU_APP_NAME}"
     QT_ANDROID_APP_ICON "@mipmap/ic_launcher"
     QT_ANDROID_PACKAGE_SOURCE_DIR ${KIOKU_PACKAGE_DIR}
     QT_ANDROID_MIN_SDK_VERSION 28

@@ -159,6 +159,38 @@ def picture_width(web: AnkiWebView) -> Js:
                    " return i ? (i.complete ? i.naturalWidth : 0) : -1; })()" % MEDIA)
 
 
+def question_ready() -> bool:
+    """The question is on the screen and takes Show Answer. Kioku RWKV's
+    Anki fork ignores Show Answer until the question's page has rendered
+    (and while a transition or undo runs); Anki itself has no such wait."""
+    r = mw.reviewer
+    rendered = getattr(r, "_current_question_is_rendered", None)
+    blocked = getattr(r, "_review_actions_are_blocked", None)
+    return (r.state == "question" and (rendered is None or rendered())
+            and not (blocked and blocked()))
+
+
+def _reviewer_flags() -> str:
+    r = mw.reviewer
+    names = ("_question_rendered", "_answer_rendered", "_undo_operation_pending",
+             "_undo_refresh_pending", "_review_actions_blocked", "_qa_transition_active")
+    flags = ", ".join(f"{n.strip('_')}={getattr(r, n, None)}" for n in names)
+    return f"mw {mw.state}, reviewer {r.state}, card {r.card and r.card.id}, {flags}"
+
+
+def answer_ready() -> bool:
+    """The answer is on the screen and takes the answer buttons (the fork
+    sets state "answer" before its page has rendered, see question_ready)."""
+    r = mw.reviewer
+    blocked = getattr(r, "_review_actions_are_blocked", None)
+    return (r.state == "answer" and getattr(r, "_answer_rendered", True)
+            and not (blocked and blocked()))
+
+
+question_ready.detail = _reviewer_flags  # type: ignore[attr-defined]
+answer_ready.detail = _reviewer_flags  # type: ignore[attr-defined]
+
+
 def revlog_count(cid: int) -> int:
     return col().db.scalar("select count() from revlog where cid = ?", cid)
 
@@ -753,8 +785,9 @@ def t_review():
     check(mw.state == "review" and mw.reviewer.card, "not reviewing (study failed)")
     card = mw.reviewer.card
     before = revlog_count(card.id)
+    yield Until(question_ready, 10, "question shown")
     mw.reviewer._showAnswer()
-    yield Until(lambda: mw.reviewer.state == "answer", 10, "answer shown")
+    yield Until(answer_ready, 10, "answer shown")
     text = None
     for _ in range(20):
         text = yield qa_text(mw.web)
@@ -816,8 +849,9 @@ def t_review_focus():
         # a tap on the bottom bar's buttons leaves the keyboard focus there
         mw.bottomWeb.page()._web.focus(True)
         yield 0.5
+        yield Until(question_ready, 10, "question shown")
         mw.reviewer._showAnswer()
-        yield Until(lambda: mw.reviewer.state == "answer", 10, "answer shown")
+        yield Until(answer_ready, 10, "answer shown")
         yield 0.5
         mw.bottomWeb.page()._web.focus(True)
         yield 0.5
@@ -922,8 +956,20 @@ def t_review_edit():
         mw.moveToState("review")
         yield Until(lambda: mw.state == "review" and mw.reviewer.card is not None
                     and mw.reviewer.card.nid == note.id, 15, "the card")
+        for _ in range(20):
+            if question_ready():
+                break
+            yield 0.5
+        if not question_ready():
+            page = yield Js(mw.web, "JSON.stringify([document.readyState, typeof _showQuestion,"
+                            " typeof bridgeCommand, (window.__kiokuBridgeQueue || []).length,"
+                            " document.body ? document.body.className : null])")
+            yield Js(mw.web, "window.__kRaf = 0; requestAnimationFrame(function () { window.__kRaf = 1; }); 1")
+            yield 1.5
+            raf = yield Js(mw.web, "JSON.stringify([window.__kRaf, document.visibilityState, document.hasFocus()])")
+            check(False, f"question not shown: {_reviewer_flags()}; page {page}; raf/visibility {raf}")
         reviewer._showAnswer()
-        yield Until(lambda: reviewer.state == "answer", 10, "answer shown")
+        yield Until(answer_ready, 10, "answer shown")
         reviewer._redraw_current_card = redraw
         mw.onEditCurrent()
         yield Until(editors, 15, "Edit window")
@@ -1170,7 +1216,7 @@ def t_gamepad():
         yield 1
         tap("A")
         yield Until(lambda: mw.state == "review" and mw.reviewer.card is not None, 15, "A: studying")
-        yield Until(lambda: mw.reviewer.state == "question", 10, "the question")
+        yield Until(question_ready, 10, "the question")
         card = mw.reviewer.card
         before = revlog_count(card.id)
         tap("B")  # Again: only on the answer side
@@ -1178,7 +1224,7 @@ def t_gamepad():
         check(mw.reviewer.state == "question" and revlog_count(card.id) == before,
               "B on the question did something")
         tap("A")
-        yield Until(lambda: mw.reviewer.state == "answer", 10, "A: the answer")
+        yield Until(answer_ready, 10, "A: the answer")
         tap("B")
         yield Until(lambda: revlog_count(card.id) == before + 1, 10, "B: answered Again")
         tap("L1")
@@ -2309,7 +2355,9 @@ class Runner:
         if ok:
             QTimer.singleShot(0, lambda: self.resume(None))
         elif time.monotonic() > deadline:
-            self.resume(None, AssertionError(f"timed out waiting for {item.what or 'a condition'}"))
+            detail = getattr(item.cond, "detail", None)
+            extra = f" ({detail()})" if detail else ""
+            self.resume(None, AssertionError(f"timed out waiting for {item.what or 'a condition'}{extra}"))
         else:
             QTimer.singleShot(250, lambda: self.wait_until(item, deadline))
 

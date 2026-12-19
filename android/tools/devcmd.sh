@@ -5,7 +5,9 @@
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 ADB=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Library/Android/sdk}}/platform-tools/adb
-DOCS=/sdcard/Android/data/io.ankidesk.kioku/files
+# KIOKU_FLAVOR=rwkv: Kioku RWKV (shared/rwkv.env)
+source "$ROOT/../shared/versions.env"
+DOCS=/sdcard/Android/data/${KIOKU_APP_ID:-io.ankidesk.kioku}/files
 LOGDIR=$ROOT/build/device-logs
 mkdir -p "$LOGDIR"
 SHOT=0
