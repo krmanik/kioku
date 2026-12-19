@@ -543,6 +543,26 @@ def t_editor_keyboard_toolbar():
     return f"toolbar at {toolbar}, editor ends {bottom}, keyboard at {top:.0f}"
 
 
+def t_pinch_zoom():
+    """GitHub issue #44: cards zoom with two fingers on Android, as in
+    AnkiDroid. Android's WebView does only with its built-in zoom on: the
+    main window's page has it, the top and bottom bars don't. The card's
+    viewport has to allow it too."""
+    if sys.platform != "android":
+        raise Skip("WKWebView zooms by itself")
+    mw.moveToState("deckBrowser")
+    yield Until(lambda: mw.state == "deckBrowser", 10, "deck list")
+    on = {name: web.page()._web.pinch_zoom()
+          for name, web in (("main", mw.web), ("top bar", mw.toolbarWeb), ("bottom bar", mw.bottomWeb))}
+    check(on == {"main": True, "top bar": False, "bottom bar": False}, f"built-in zoom {on}")
+    viewport = yield Js(mw.web, "(document.querySelector('meta[name=viewport]') || {}).content || ''")
+    import re
+
+    tight = re.search(r"user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0*)?(?![\d.])", viewport or "")
+    check(not tight, f"viewport {viewport!r} doesn't allow zooming")
+    return f"main page zooms, bars don't; viewport {viewport!r}"
+
+
 def t_bottom_buttons():
     """TestFlight (iPhone SE): the deck list's bottom bar buttons (Get
     Shared, Create Deck, Import File) were desktop-sized, 32px tall with
@@ -2153,6 +2173,7 @@ TESTS = [
     ("editor-keyboard-toolbar", t_editor_keyboard_toolbar),
     ("deck-list", t_deck_browser),
     ("page-zoom", t_page_zoom),
+    ("pinch-zoom", t_pinch_zoom),
     ("bottom-buttons", t_bottom_buttons),
     ("browse", t_browse),
     ("browse-columns", t_browse_columns),

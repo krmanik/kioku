@@ -267,6 +267,18 @@ class WebView:
         self.set_user_scripts(self._scripts)
         self.evaluate(zoom_js(factor), None)
 
+    def set_pinch_zoom(self, on: bool) -> None:
+        """Two-finger zoom (GitHub issue #44). Android's WebView zooms only
+        with its built-in zoom on; WKWebView (iOS) always does."""
+        bridge.call("webview.pinchZoom", id=self.id, on=on)
+
+    def pinch_zoom(self) -> bool:
+        return bool(bridge.call("webview.pinchZoom", id=self.id))
+
+    def reset_zoom(self) -> None:
+        """Undo a pinch: back to the page's own scale."""
+        bridge.call("webview.resetZoom", id=self.id)
+
     # Hosting ---------------------------------------------------------------
 
     def attach(self, widget: QWidget) -> None:
