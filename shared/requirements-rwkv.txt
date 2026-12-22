@@ -1,0 +1,11 @@
+# Kioku RWKV (shared/rwkv.env): the fork's extra dependencies, and those it
+# pins at another version than shared/requirements.txt (these win), as in its
+# uv.lock; all pure Python (attrs is in requirements.txt)
+aiohttp==3.14.5
+aiohappyeyeballs==2.7.1
+aiosignal==1.4.0
+frozenlist==1.8.0
+multidict==7.2.1
+propcache==0.5.4
+yarl==1.25.1
+urllib3==2.8.0

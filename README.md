@@ -110,6 +110,7 @@ Anki itself is in [Anki's manual](https://docs.ankiweb.net/).
 | --- | --- | --- |
 | iOS | `cd ios && tools/build.sh` ([ios/README.md](ios/README.md)) | `shared/tests/run.sh` (the Python layer, on the host) |
 | Android, native | `cd android && tools/build.sh` | same |
+| Kioku RWKV (iOS and Android, experimental: FSRS-7 and RWKV from an Anki fork, [issue #26](https://github.com/krmanik/kioku/issues/26)) | the iOS and Android commands above with `KIOKU_FLAVOR=rwkv`: a separate app ([`shared/rwkv.env`](shared/rwkv.env)) | `KIOKU_FLAVOR=rwkv shared/tools/test_all.sh android` (or `ios-sim`) |
 | Android, Termux | [termux/docs/building.md](termux/docs/building.md) | [termux/docs/](termux/docs/) |
 | Web | [web/README.md](web/README.md#quick-start) | `web/tools/test/smoke.py` |
 | Docker | `docker build --build-arg ANKI_PY_VERSION=… desktop` ([desktop/README.md](desktop/README.md)) | `desktop/test/run.sh` |
@@ -117,7 +118,9 @@ Anki itself is in [Anki's manual](https://docs.ankiweb.net/).
 The Anki version for every variant is set in
 [`shared/versions.env`](shared/versions.env). GitHub Actions build the apps
 on a `v*` tag and attach them to the release; the Docker image is built,
-tested and pushed to `ghcr.io/krmanik/kioku-desktop` on a release.
+tested and pushed to `ghcr.io/krmanik/kioku-desktop` on a release. A
+`rwkv-v*` tag builds Kioku RWKV into a draft release instead
+([`release-rwkv.yml`](.github/workflows/release-rwkv.yml)).
 
 ## Credits
 

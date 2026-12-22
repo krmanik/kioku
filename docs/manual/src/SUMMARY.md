@@ -9,6 +9,7 @@
   - [Android, Termux](install/termux.md)
   - [Web browser (experimental)](install/web.md)
   - [Self-hosted server (Docker)](install/self-hosted.md)
+  - [Kioku RWKV (experimental)](install/rwkv.md)
 - [Getting Started](getting-started.md)
 - [Using Kioku on a Phone](using/intro.md)
   - [Native apps (iPhone, Android)](using/native.md)

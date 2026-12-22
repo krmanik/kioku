@@ -9,6 +9,8 @@ are the same as AnkiMobile's
 under `kioku://` instead of `anki://`: to reuse an AnkiMobile shortcut,
 change `anki://` to `kioku://`.
 
+[Kioku RWKV](../install/rwkv.md)'s links start with `kioku-rwkv://`.
+
 ## Add a note
 
 ```

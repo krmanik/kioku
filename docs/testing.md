@@ -67,6 +67,7 @@ removes it at the end:
 | page-zoom | View › Zoom In three times (130%) makes the deck list's text 1.2x+ as tall on screen (CSS px × pinch scale × device pixels) with no sideways scroll; Reset Zoom restores it |
 | bottom-buttons | on a touch screen the deck list's bottom bar buttons are at least 44px tall with 14px+ text, and the bar shows them whole |
 | browse | search, row count, the editor page shows the selected note, Add over Browse is the active window |
+| rwkv | Kioku RWKV only: every model Deck Options offers is in the app; in a preset of its own, 8 cards answered, the RWKV state built from the review history, a recall prediction for a card (Card Info's), 3 cards reviewed with RWKV-Instant choosing them |
 | study, review, undo | overview, the picture card's question with its picture drawn, the answer, Good (review logged, next card), undo |
 | gamepad | the default controls through kioku.gamepad into Anki's shortcuts: Down highlights the test deck, A opens it, A studies, B on the question does nothing, A shows the answer, B answers Again (review logged), L1 undoes it, View and B go back |
 | gamepad-native | Android: real `KeyEvent`s (source gamepad: A, Start, d-pad) and a joystick `MotionEvent` (stick, right stick, hat, trigger) through `KiokuActivity` reach Python; a keyboard's arrow is not taken. iOS: Apple's `GCVirtualController` connects and disconnects as a controller Kioku watches; A pressed through Kioku's handler (iOS 17+; older: a snapshot's A) |
@@ -81,7 +82,9 @@ removes it at the end:
 | https | ankiweb.net answers with a verified certificate (`--no-network` skips) |
 
 `python3 -I shared/tools/apptest.py android --only browse,review` runs
-some tests (with what they need); `--list` names them. Reports:
+some tests (with what they need); `--list` names them. With
+`KIOKU_FLAVOR=rwkv` in the environment, both scripts build and test
+[Kioku RWKV](manual/src/install/rwkv.md) instead. Reports:
 `build/test-reports/<target>-<time>.md` and `.xml` (JUnit). Exit status 1
 when something failed.
 
@@ -1565,6 +1568,59 @@ with the arrow keys and Enter (it ignores `adb input tap` on files).
 Not run: the reporter's phone (model unknown), Android 12+ devices, the
 emulator suite.
 
+
+## Kioku RWKV on fork build 127, Android and iOS (2026-12-22, issue #26)
+
+The fork's release `26.11b1+fsrs7.build.127`. Android 13 emulator (2 GB of
+memory), iPhone 17 Pro Max simulator (iOS 27.1), dev builds; the regular app
+(Anki 26.11) built from the same source.
+
+| Test | Result |
+| --- | --- |
+| Kioku RWKV, Android: full in-app suite + crash sweep | ✅ 70 passed, 8 skipped, 22/22 windows. The run before: `https` failed (the emulator had lost its network), `browse` once (the test read the active window before the focus reached it; it waits now), `rwkv` (wrong preset key in the test) |
+| Kioku RWKV, iOS: full in-app suite + crash sweep | ✅ 70 passed, 8 skipped, 22/22 windows |
+| Kioku RWKV on an iPhone 15 Pro Max, dev build signed with the team's wildcard profile, next to the regular app: full in-app suite + crash sweep | ✅ 70 passed, 8 skipped, 22/22 windows. The run before: 69 passed, `add-window` failed because the fork's invitation to donate the review history came up over the Add window; the suite now answers Later whenever it appears |
+| `review-edit`, which failed in 3 of 4 full runs on build 124 | ✅ on Android in 2 full runs and 5 runs of the 21 tests up to it, and in every iOS run. Nothing in Kioku was changed for it, so the cause is not known |
+| 20,000 cards, 120,000 reviews (synthetic): RWKV state built from the whole history on the emulator, the process's highest memory | ✅ Tiny 5.5 s, 607 MB; Small (default) 8 to 17 s, 611 MB; Big 16.5 s, 761 MB (before a build: 540 to 690 MB) |
+| Links: `kioku-rwkv://…/addnote` | ✅ Android and iOS: the note is added in Kioku RWKV; `kioku://` opens the regular app (Android) |
+| Sync between regular Anki 26.11 and the fork (host), regular Anki's sync server: reviews, new cards and preset changes from both | ✅ no full sync; FSRS-6 parameters and the RWKV options survive the other side's changes |
+| The fork's first Check Database | the next sync is a full one (the fork marks it once on purpose); in the manual |
+| A preset with FSRS-6 parameters, opened by the fork | uses FSRS-7 with the fork's default parameters at once; in the manual |
+| Host tests against the fork (`KIOKU_FLAVOR=rwkv shared/tests/run.sh`) | ✅ 424 passed, 1 skipped (AnkiDroid's core only) |
+| Host tests, regular Anki | ✅ 425 passed |
+| Regular Kioku, Android: full in-app suite + crash sweep | ✅ 69 passed, 9 skipped, 22/22 windows |
+| Regular Kioku, iOS: full in-app suite + crash sweep | ✅ 69 passed, 9 skipped, 22/22 windows |
+| Later the same day, with the icons and `main` merged (issue #46): Kioku RWKV, full in-app suite + crash sweep | ✅ iPhone 15 Pro Max 71 passed, 8 skipped; simulator 71 passed, 8 skipped; Android emulator 70 passed, 9 skipped; 22/22 windows each |
+| The three icons side by side: iPhone simulator (Kioku, Kioku RWKV), Android launcher (Kioku, Kioku RWKV, the Termux app) | ✅ told apart at a glance |
+| Host tests against the fork, after that merge | ✅ 440 passed, 1 skipped |
+| GitHub Actions, flavor `rwkv`: signed APK, unsigned IPA | ✅ 125 MB, 110 MB |
+
+Not run: an Android phone, AnkiWeb, TestFlight (`KIOKU_FLAVOR=rwkv
+ios/tools/testflight.sh` needs an App ID of its own), a tag
+`rwkv-v*` (`release-rwkv.yml`).
+
+## Kioku RWKV, Android emulator (2026-12-13, issue #26)
+
+A separate app (`io.ankidesk.kioku.rwkv`, `KIOKU_FLAVOR=rwkv`) on
+the Anki fork in `ANKI_REPO`, release `26.11b1+fsrs7.build.124` (FSRS-7,
+RWKV-Curve, RWKV-Instant). Emulator `Kioku_API33`, next to the regular app.
+
+| Test | Result |
+| --- | --- |
+| Build: fork's `aqt`/`anki` wheels from its source, Rust core for arm64, APK | ✅ 126 MB (regular 95 MB; the RWKV models bundled: 32 MB) |
+| Start, first run, deck list, `aqt.rwkv_scheduler` imports | ✅ Anki 26.11b1+fsrs7, Qt 6.11.2, PyQt 6.11.0, Python 3.13.18 |
+| The fork's "Help improve review scheduling" invitation at start | shown full screen; the test harness used to accept every dialog, which started an upload of the (empty) test profile; it did not finish. The harness now answers Later |
+| In-app suite, before the fixes | ❌ review, review-edit, gamepad: the fork ignores Show Answer until the page reports the card painted |
+| `bridgeCommand is not a function` on the review screen | ❌ the fork reports each painted card at once, before Kioku's channel was up; the report was lost and the reviewer kept ignoring Show Answer. Fixed for every page: early `pycmd`/`bridgeCommand` calls wait in a queue (`webscripts.BRIDGE_QUEUE`) |
+| In-app suite, after: 4 full runs | ✅ 45 passed (last run); review-edit failed in 3 runs (question never painted, `qa_transition_active` left on), never in targeted runs; open |
+| Crash sweep | ✅ 22/22 |
+| sync-server "hang" | not a bug: runs with `--no-launch` skip the notification permission grant, and the permission prompt covered the app |
+| One run froze opening the Export window (`QOpenGLContext::makeCurrent` waiting for a surface) | Qt for Android, not the fork; not seen again |
+| Regular Kioku 26.11 with the same changes | ✅ 67 passed, sweep 22/22 |
+| Host tests (`shared/tests/run.sh`) | ✅ 401 passed |
+
+Not run: the M30s or any phone, iOS, AnkiWeb sync with the fork, memory with
+a large collection.
 
 ## Finger scrolling in lists, light flash, picker crash (2026-12-22, issue #45, TestFlight)
 

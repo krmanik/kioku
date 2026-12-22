@@ -311,6 +311,9 @@ def _open(mw, source: Source) -> None:  # type: ignore[no-untyped-def]
     media_db = os.path.join(mw.pm.profileFolder(), MEDIA_DB[source.mode])
     set_override(collection, source.media, media_db)
     mw.col = Collection(collection, backend=mw.backend)
+    if hasattr(mw, "_outdated_fsrs7_preview_warning_shown"):
+        # Kioku RWKV: as the fork's _loadCollection does
+        mw._outdated_fsrs7_preview_warning_shown = False
     mw.setEnabled(True)
 
 

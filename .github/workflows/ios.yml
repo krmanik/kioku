@@ -8,6 +8,9 @@
 # - Run it by hand (Actions → iOS IPA → Run workflow): builds and keeps the
 #   .ipa as a workflow artifact; give a tag to attach it to that
 #   release too (the release must exist).
+# - Kioku RWKV (shared/rwkv.env, a separate app): release-rwkv.yml, or by hand
+#   with the flavor "rwkv". Without a tag it only builds: a public workflow
+#   artifact would hand out the RWKV models, see release-rwkv.yml.
 #
 # The .ipa is unsigned: install it with a tool that signs apps with your own
 # Apple ID (AltStore, Sideloadly, …). Releases also carry altstore.json, an
@@ -27,12 +30,20 @@ on:
         description: "Release tag to publish to (empty: build only)"
         required: false
         default: ""
+      flavor:
+        description: "rwkv: build Kioku RWKV (shared/rwkv.env) instead"
+        type: choice
+        options: ["regular", "rwkv"]
+        default: "regular"
   # release.yml: builds for the draft release of a tag
   workflow_call:
     inputs:
       tag:
         type: string
         required: true
+      flavor:
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -45,6 +56,11 @@ jobs:
   ipa:
     runs-on: macos-latest
     timeout-minutes: 180
+    env:
+      KIOKU_FLAVOR: ${{ inputs.flavor == 'rwkv' && 'rwkv' || '' }}
+      # the .ipa's name: as tools/build.sh writes it, and as released
+      BUILT: ${{ inputs.flavor == 'rwkv' && 'Kioku-RWKV' || 'Kioku' }}
+      NAME: ${{ inputs.flavor == 'rwkv' && 'Kioku-RWKV-iOS' || 'Kioku-iOS' }}
     defaults:
       run:
         working-directory: ios
@@ -78,7 +94,10 @@ jobs:
             build/wheels/ios
           key: ios-programs-${{ hashFiles('shared/versions.env', 'shared/programs/*', 'shared/tools/build_programs.sh', 'shared/tools/build_wheels.sh') }}
 
+      # not for Kioku RWKV: built rarely, and its caches would push the regular
+      # app's out of the repository's 10 GB
       - name: Cache Rust builds
+        if: inputs.flavor != 'rwkv'
         uses: actions/cache@v4
         with:
           path: |
@@ -92,7 +111,9 @@ jobs:
         env:
           tag: ${{ inputs.tag }}
         run: |
-          if [ -n "$tag" ]; then version="${tag#v}"; else version="0.0.0-${GITHUB_SHA::7}"; fi
+          # v0.2.0, or rwkv-v0.2.0 (release-rwkv.yml)
+          version="${tag#rwkv-}"
+          if [ -n "$tag" ]; then version="${version#v}"; else version="0.0.0-${GITHUB_SHA::7}"; fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -103,17 +124,20 @@ jobs:
           # CFBundleVersion must be numeric
           KIOKU_BUILD=$GITHUB_RUN_NUMBER tools/build.sh
           mkdir -p dist
-          cp "build/Kioku-$KIOKU_VERSION-unsigned.ipa" \
-             "dist/Kioku-iOS-$KIOKU_VERSION-unsigned.ipa"
+          cp "build/$BUILT-$KIOKU_VERSION-unsigned.ipa" \
+             "dist/$NAME-$KIOKU_VERSION-unsigned.ipa"
           (cd dist && shasum -a 256 ./*.ipa > SHA256SUMS-ios.txt)
           ls -l dist
 
       - name: Build log
         if: failure()
-        run: tail -200 build/xcode-dev.log || true
+        run: |
+          tail -200 "build/xcode-dev${KIOKU_FLAVOR:+-$KIOKU_FLAVOR}.log" || true
+          tail -100 deps/anki-rwkv/out-wheels.log 2>/dev/null || true
 
+      # its address is releases/latest, which Kioku RWKV's prereleases never are
       - name: AltStore source
-        if: steps.version.outputs.tag != ''
+        if: steps.version.outputs.tag != '' && inputs.flavor != 'rwkv'
         env:
           VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ steps.version.outputs.tag }}
@@ -128,6 +152,7 @@ jobs:
           cat dist/altstore.json
 
       - uses: actions/upload-artifact@v4
+        if: inputs.flavor != 'rwkv'
         with:
           name: Kioku-iOS-${{ steps.version.outputs.version }}
           path: ios/dist/
@@ -138,4 +163,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
-        run: gh release upload "$TAG" dist/*.ipa dist/SHA256SUMS-ios.txt dist/altstore.json --clobber -R "$GITHUB_REPOSITORY"
+        run: |
+          files=(dist/*.ipa dist/SHA256SUMS-ios.txt)
+          if [ -f dist/altstore.json ]; then files+=(dist/altstore.json); fi
+          gh release upload "$TAG" "${files[@]}" --clobber -R "$GITHUB_REPOSITORY"

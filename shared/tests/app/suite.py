@@ -129,6 +129,15 @@ def close_extra_windows() -> None:
                 pass
 
 
+def decline_campaign() -> None:
+    """Kioku RWKV: the fork's invitation to donate the review history comes
+    up when its server has answered, over whatever a test has open. Answer
+    Later, never Upload: that sends this collection."""
+    for w in QApplication.topLevelWidgets():
+        if type(w).__name__ == "CampaignDialog" and w.isVisible():
+            w.reject()
+
+
 def body_text(web: AnkiWebView) -> Js:
     return Js(web, "document.body ? document.body.innerText : ''")
 
@@ -157,6 +166,38 @@ def qa_text(web: AnkiWebView) -> Js:
 def picture_width(web: AnkiWebView) -> Js:
     return Js(web, "(() => { const i = [...document.images].find(i => i.src.includes('%s'));"
                    " return i ? (i.complete ? i.naturalWidth : 0) : -1; })()" % MEDIA)
+
+
+def question_ready() -> bool:
+    """The question is on the screen and takes Show Answer. Kioku RWKV's
+    Anki fork ignores Show Answer until the question's page has rendered
+    (and while a transition or undo runs); Anki itself has no such wait."""
+    r = mw.reviewer
+    rendered = getattr(r, "_current_question_is_rendered", None)
+    blocked = getattr(r, "_review_actions_are_blocked", None)
+    return (r.state == "question" and (rendered is None or rendered())
+            and not (blocked and blocked()))
+
+
+def _reviewer_flags() -> str:
+    r = mw.reviewer
+    names = ("_question_rendered", "_answer_rendered", "_undo_operation_pending",
+             "_undo_refresh_pending", "_review_actions_blocked", "_qa_transition_active")
+    flags = ", ".join(f"{n.strip('_')}={getattr(r, n, None)}" for n in names)
+    return f"mw {mw.state}, reviewer {r.state}, card {r.card and r.card.id}, {flags}"
+
+
+def answer_ready() -> bool:
+    """The answer is on the screen and takes the answer buttons (the fork
+    sets state "answer" before its page has rendered, see question_ready)."""
+    r = mw.reviewer
+    blocked = getattr(r, "_review_actions_are_blocked", None)
+    return (r.state == "answer" and getattr(r, "_answer_rendered", True)
+            and not (blocked and blocked()))
+
+
+question_ready.detail = _reviewer_flags  # type: ignore[attr-defined]
+answer_ready.detail = _reviewer_flags  # type: ignore[attr-defined]
 
 
 def revlog_count(cid: int) -> int:
@@ -245,8 +286,9 @@ def t_add_window():
     mw.onAddCard()
     yield Until(lambda: windows_of("NewAddCards") or windows_of("AddCards"), 15, "Add window")
     win = (windows_of("NewAddCards") or windows_of("AddCards"))[0]
-    active = type(aqt.dialogs.activeWindow()).__name__
-    check(active == type(win).__name__, f"activeWindow() is {active}")
+    # once the keyboard focus has reached it
+    yield Until(lambda: type(aqt.dialogs.activeWindow()) is type(win), 10,
+                "activeWindow() is the Add window")
     editor = win.editor
     web = editor.web
     fields = 0
@@ -670,8 +712,10 @@ def t_browse():
     # add the Add window over Browse: activeWindow() follows (26.09)
     mw.onAddCard()
     yield Until(lambda: windows_of("NewAddCards") or windows_of("AddCards"), 15, "Add window")
-    active = type(aqt.dialogs.activeWindow()).__name__
-    check(active in ("NewAddCards", "AddCards"), f"activeWindow() is {active}")
+    # it follows the keyboard focus, which reaches the new window a moment later
+    active = lambda: type(aqt.dialogs.activeWindow()).__name__  # noqa: E731
+    yield Until(lambda: active() in ("NewAddCards", "AddCards"), 10,
+                "activeWindow() is the Add window")
     close_extra_windows()
     yield Until(lambda: not windows_of("Browser"), 10, "Browse closed")
     return f"{rows} rows for tag:{TAG}, editor loads the selected note, Add over Browse is active"
@@ -807,8 +851,9 @@ def t_review():
     check(mw.state == "review" and mw.reviewer.card, "not reviewing (study failed)")
     card = mw.reviewer.card
     before = revlog_count(card.id)
+    yield Until(question_ready, 10, "question shown")
     mw.reviewer._showAnswer()
-    yield Until(lambda: mw.reviewer.state == "answer", 10, "answer shown")
+    yield Until(answer_ready, 10, "answer shown")
     text = None
     for _ in range(20):
         text = yield qa_text(mw.web)
@@ -870,8 +915,9 @@ def t_review_focus():
         # a tap on the bottom bar's buttons leaves the keyboard focus there
         mw.bottomWeb.page()._web.focus(True)
         yield 0.5
+        yield Until(question_ready, 10, "question shown")
         mw.reviewer._showAnswer()
-        yield Until(lambda: mw.reviewer.state == "answer", 10, "answer shown")
+        yield Until(answer_ready, 10, "answer shown")
         yield 0.5
         mw.bottomWeb.page()._web.focus(True)
         yield 0.5
@@ -976,8 +1022,20 @@ def t_review_edit():
         mw.moveToState("review")
         yield Until(lambda: mw.state == "review" and mw.reviewer.card is not None
                     and mw.reviewer.card.nid == note.id, 15, "the card")
+        for _ in range(20):
+            if question_ready():
+                break
+            yield 0.5
+        if not question_ready():
+            page = yield Js(mw.web, "JSON.stringify([document.readyState, typeof _showQuestion,"
+                            " typeof bridgeCommand, (window.__kiokuBridgeQueue || []).length,"
+                            " document.body ? document.body.className : null])")
+            yield Js(mw.web, "window.__kRaf = 0; requestAnimationFrame(function () { window.__kRaf = 1; }); 1")
+            yield 1.5
+            raf = yield Js(mw.web, "JSON.stringify([window.__kRaf, document.visibilityState, document.hasFocus()])")
+            check(False, f"question not shown: {_reviewer_flags()}; page {page}; raf/visibility {raf}")
         reviewer._showAnswer()
-        yield Until(lambda: reviewer.state == "answer", 10, "answer shown")
+        yield Until(answer_ready, 10, "answer shown")
         reviewer._redraw_current_card = redraw
         mw.onEditCurrent()
         yield Until(editors, 15, "Edit window")
@@ -1224,7 +1282,7 @@ def t_gamepad():
         yield 1
         tap("A")
         yield Until(lambda: mw.state == "review" and mw.reviewer.card is not None, 15, "A: studying")
-        yield Until(lambda: mw.reviewer.state == "question", 10, "the question")
+        yield Until(question_ready, 10, "the question")
         card = mw.reviewer.card
         before = revlog_count(card.id)
         tap("B")  # Again: only on the answer side
@@ -1232,7 +1290,7 @@ def t_gamepad():
         check(mw.reviewer.state == "question" and revlog_count(card.id) == before,
               "B on the question did something")
         tap("A")
-        yield Until(lambda: mw.reviewer.state == "answer", 10, "A: the answer")
+        yield Until(answer_ready, 10, "A: the answer")
         tap("B")
         yield Until(lambda: revlog_count(card.id) == before + 1, 10, "B: answered Again")
         tap("L1")
@@ -2371,6 +2429,106 @@ def t_https():
     return f"ankiweb.net answered {box['value']} (certificate verified)"
 
 
+def t_rwkv():
+    """Kioku RWKV (issue #26): the fork's schedulers work in this app. A deck
+    with its own preset, new cards answered for real, the RWKV state built
+    from the review history by the bundled model, a prediction for a card, and
+    a review with RWKV-Instant choosing the cards."""
+    try:
+        from aqt import rwkv_scheduler
+        from aqt.rwkv import models, runtime_state, settings
+        from aqt.rwkv_model import RWKV_SIZE_MODELS
+    except ImportError:
+        raise Skip("regular Anki has no RWKV") from None
+    from kioku import flavor
+
+    check(flavor.SCHEME == "kioku-rwkv" and "rwkv" in flavor.RELEASES,
+          f"the regular app's links: {flavor.SCHEME}, {flavor.RELEASES}")
+    # every size Deck Options offers has its models in the app
+    missing = [name for size in RWKV_SIZE_MODELS.values() for name in size
+               if models._embedded_rwkv_model_file(name) is None]
+    check(not missing, f"models not in the app: {missing}")
+
+    # its own preset: the profile's presets stay as they are. It isn't removed
+    # afterwards, only turned off, and used again by the next run: removing a
+    # preset makes the next sync a full one.
+    decks = col().decks
+    sub = decks.id(f"{DECK}::RWKV")
+    preset = (next((c for c in decks.all_config() if c["name"] == "Kioku Test RWKV"), None)
+              or decks.add_config("Kioku Test RWKV"))
+
+    def use_rwkv(curve: bool, instant: bool) -> None:
+        # where the fork's core keeps them (deckconfig/fork_fields.rs)
+        preset["jschoreels.rwkv"] = dict(
+            preset.get("jschoreels.rwkv") or {},
+            rwkv_review_enabled=curve, rwkv_review_instant_order_enabled=instant)
+        decks.update_config(preset)
+
+    preset["new"]["perDay"] = 100
+    use_rwkv(True, True)
+    decks.set_config_id_for_deck_dict(decks.get(sub), preset["id"])
+    preset = decks.config_dict_for_deck_id(sub)
+    check(settings._rwkv_review_config_enabled(preset)
+          and settings._rwkv_review_instant_order_enabled(preset),
+          f"the preset didn't keep RWKV on: {preset.get('jschoreels.rwkv')}")
+    done: list = []
+    try:
+        for i in range(12):
+            note = col().new_note(col().models.by_name("Basic"))
+            note["Front"], note["Back"] = f"kioku rwkv {i}", f"answer {i}"
+            note.tags = [TAG]
+            col().add_note(note, sub)
+        decks.select(sub)
+        answered = []
+        for i in range(8):
+            card = col().sched.getCard()
+            check(card is not None, f"no card to answer after {i}")
+            card.start_timer()
+            col().sched.answerCard(card, 3 if i % 4 else 1)
+            answered.append(card.id)
+        started = time.monotonic()
+        rwkv_scheduler.build_rwkv_state_cache_with_progress(
+            mw, force_rebuild=True, on_done=done.append)
+        yield Until(lambda: bool(done), 120, "the RWKV state")
+        built = time.monotonic() - started
+        check(done[0], "the RWKV state could not be built")
+        check(rwkv_scheduler._rwkv_resident_state_ready(mw), "the RWKV state isn't loaded")
+        backend = runtime_state._reviewer_backend
+        yield Until(lambda: not mw.progress.busy(), 20, "the progress window closed")
+
+        info = rwkv_scheduler.rwkv_card_info(
+            reviewer=mw.reviewer, card=col().get_card(answered[1]),
+            fallback_source="FSRS", wait_for_backend=True)
+        rows = dict(info.rows)
+        recall = rows.get("RWKV computed R", "")
+        check(rows.get("Retrievability source") == "RWKV" and recall.endswith("%"),
+              f"no RWKV prediction: {rows}")
+
+        mw.moveToState("review")
+        for n in range(3):
+            yield Until(question_ready, 20, f"question {n + 1}")
+            card = mw.reviewer.card
+            check(card.did == sub, f"a card of another deck: {card.did}")
+            before = revlog_count(card.id)
+            mw.reviewer._showAnswer()
+            yield Until(answer_ready, 20, f"answer {n + 1}")
+            mw.reviewer._answerCard(3)
+            yield Until(lambda: revlog_count(card.id) == before + 1, 20, f"card {n + 1} answered")
+        check(runtime_state._reviewer_backend is backend and
+              rwkv_scheduler._rwkv_resident_state_ready(mw),
+              "answering lost the RWKV state")
+        return (f"{backend.model_name}"
+                f"{' + ' + backend.instant_model_name if backend.instant_model_name else ''}, "
+                f"state built in {built:.1f} s, recall {recall}")
+    finally:
+        mw.moveToState("deckBrowser")
+        use_rwkv(False, False)
+        decks.select(deck_id())
+
+
+t_rwkv.timeout = 240  # type: ignore[attr-defined]
+
+
 def t_cleanup():
     close_extra_windows()
     mw.moveToState("deckBrowser")
@@ -2412,6 +2570,7 @@ TESTS = [
     ("undo", t_undo),
     ("review-focus", t_review_focus),
     ("review-edit", t_review_edit),
+    ("rwkv", t_rwkv),
     ("bar-heights", t_bar_heights),
     ("card-keys", t_card_keys),
     ("review-keys", t_review_keys),
@@ -2469,6 +2628,10 @@ def write(record: dict) -> None:
 
 class Runner:
     def __init__(self) -> None:
+        self.invitations = QTimer()
+        self.invitations.setInterval(300)
+        self.invitations.timeout.connect(decline_campaign)
+        self.invitations.start()
         wanted = set(ONLY) | ALWAYS
         for name in ONLY:
             wanted.update(NEEDS.get(name, []))
@@ -2481,6 +2644,7 @@ class Runner:
     def next_test(self) -> None:
         self.index += 1
         if self.index >= len(self.tests):
+            self.invitations.stop()
             write({"done": True})
             return
         name, fn = self.tests[self.index]
@@ -2539,7 +2703,9 @@ class Runner:
         if ok:
             QTimer.singleShot(0, lambda: self.resume(None))
         elif time.monotonic() > deadline:
-            self.resume(None, AssertionError(f"timed out waiting for {item.what or 'a condition'}"))
+            detail = getattr(item.cond, "detail", None)
+            extra = f" ({detail()})" if detail else ""
+            self.resume(None, AssertionError(f"timed out waiting for {item.what or 'a condition'}{extra}"))
         else:
             QTimer.singleShot(250, lambda: self.wait_until(item, deadline))
 

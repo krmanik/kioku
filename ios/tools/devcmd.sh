@@ -4,6 +4,9 @@
 # Usage: devcmd.sh [--shot] 'python code'   (or code on stdin)
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+# KIOKU_FLAVOR=rwkv: Kioku RWKV (shared/rwkv.env)
+source "$ROOT/../shared/versions.env"
+APP_ID=${KIOKU_APP_ID:-io.ankidesk.kioku}
 DEV=${KIOKU_DEVICE:-$(xcrun devicectl list devices 2>/dev/null | grep physical \
     | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)}
 LOGDIR=$ROOT/build/device-logs
@@ -16,7 +19,7 @@ print('shot:', shot())"; fi
 printf '%s\n' "$CODE" > "$LOGDIR/cmd.py"
 copy() {
     xcrun devicectl device copy "$1" --device "$DEV" --domain-type appDataContainer \
-        --domain-identifier io.ankidesk.kioku --source "$2" --destination "$3" > /dev/null 2>&1
+        --domain-identifier "$APP_ID" --source "$2" --destination "$3" > /dev/null 2>&1
 }
 rm -f "$LOGDIR/cmd.out"
 copy from Documents/.kioku-cmd.out "$LOGDIR/old.out"   # clear stale output marker

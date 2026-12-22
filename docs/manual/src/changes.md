@@ -4,6 +4,8 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
 ## Next release
 
+- Termux: the app's icon has a small terminal in the corner, to tell it
+  from the native Android app.
 - Browse and all other lists scroll with a finger as in other phone apps:
   a drag scrolls smoothly and no longer selects the rows it passes, a tap
   selects. Hold a row and drag to select several; hold and let go for its
@@ -32,6 +34,8 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 - Android: cards zoom with two fingers, as in AnkiDroid
   ([issue #44](https://github.com/krmanik/kioku/issues/44)). The zoom
   stays from card to card and ends when you leave the review.
+- iPhone, iPad, Android: a card template or add-on page that sends
+  something to Anki the moment it opens no longer has it lost.
 - Termux: starting the remote desktop no longer fails now and then with
   "The remote screen (Xvfb) didn't start".
 

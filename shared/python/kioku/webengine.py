@@ -644,6 +644,7 @@ class QWebEnginePage(QObject, _Lenient):
             # token (WKWebView; on Android the bridge and the token script still run in every frame)
             (platform.WebView.BRIDGE, start, True),
             (webscripts.PRELUDE, start, True),
+            (webscripts.BRIDGE_QUEUE, start, True),
             (webscripts.SHADOW_SELECTION, start, True),
             (webscripts.CUSTOM_ELEMENTS, start, True),
             (webscripts.NIGHT_PAGE, start, True),

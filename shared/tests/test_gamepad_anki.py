@@ -159,7 +159,12 @@ def test_deck_list_markup() -> None:
     folded = DeckTreeNode(deck_id=3, name="Folded", level=1, collapsed=True, children=[child])
     browser = Named()
     browser._render_deck_node = lambda n, c: aqt.deckbrowser.DeckBrowser._render_deck_node(browser, n, c)
-    ctx = aqt.deckbrowser.RenderDeckNodeContext(current_deck_id=1)
+    fields = {"current_deck_id": 1}
+    if "review_limit_labels" in aqt.deckbrowser.RenderDeckNodeContext.__annotations__:
+        # Kioku RWKV's Anki
+        fields["review_limit_labels"] = {i: ("", "") for i in (1, 2, 3)}
+        browser._rwkv_unavailable_deck_ids = browser._rwkv_pending_deck_ids = set()
+    ctx = aqt.deckbrowser.RenderDeckNodeContext(**fields)
     html = "".join(aqt.deckbrowser.DeckBrowser._render_deck_node(browser, n, ctx) for n in (parent, folded))
     rows = Rows()
     rows.feed(html)

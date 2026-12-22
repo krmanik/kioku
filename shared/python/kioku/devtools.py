@@ -57,9 +57,35 @@ def install() -> None:
     _timer.setInterval(500)
     _timer.timeout.connect(_poll)
     _timer.start()
+    _watch_stalls()
     # a locked phone suspends the app; stay awake while testing
     platform.keep_awake()
     print("Kioku: dev command channel active")
+
+
+STALLS = os.path.join(DOCUMENTS, "kioku-stalls.txt")
+STALL_SECONDS = 20
+_stall_timer: QTimer | None = None
+
+
+def _watch_stalls() -> None:
+    """When Qt's main loop stops for STALL_SECONDS, write every thread's
+    Python stack to Documents/kioku-stalls.txt (faulthandler, so it works
+    while the main thread is stuck). Re-armed every second by the main loop;
+    a suspended app writes one harmless entry."""
+    import faulthandler
+
+    global _stall_timer
+    stalls = open(STALLS, "w", encoding="utf-8")  # noqa: SIM115 (kept open)
+
+    def arm() -> None:
+        faulthandler.dump_traceback_later(STALL_SECONDS, file=stalls)
+
+    arm()
+    _stall_timer = QTimer()
+    _stall_timer.setInterval(1000)
+    _stall_timer.timeout.connect(arm)
+    _stall_timer.start()
 
 
 class _Capture(io.StringIO):

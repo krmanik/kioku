@@ -39,17 +39,23 @@ import xml.etree.ElementTree as ET
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SUITE = os.path.join(ROOT, "shared", "tests", "app", "suite.py")
 SMOKE = os.path.join(ROOT, "ios", "tools", "smoke.py")
-APP_ID = "io.ankidesk.kioku"
 REPORTS = os.path.join(ROOT, "build", "test-reports")
 
 
 def versions() -> dict[str, str]:
+    """shared/versions.env, with KIOKU_FLAVOR=rwkv shared/rwkv.env over it
+    (Kioku RWKV, a separate app)."""
+    files = ["versions.env"] + (["rwkv.env"] if os.environ.get("KIOKU_FLAVOR") == "rwkv" else [])
     out = {}
-    with open(os.path.join(ROOT, "shared", "versions.env"), encoding="utf8") as f:
-        for line in f:
-            if m := re.match(r"^([A-Z0-9_]+)=(.*)$", line.strip()):
-                out[m[1]] = m[2].strip('"')
+    for name in files:
+        with open(os.path.join(ROOT, "shared", name), encoding="utf8") as f:
+            for line in f:
+                if m := re.match(r"^([A-Z0-9_]+)=(.*)$", line.strip()):
+                    out[m[1]] = m[2].strip('"')
     return out
+
+
+APP_ID = versions().get("KIOKU_APP_ID", "io.ankidesk.kioku")
 
 
 def run(args: list[str], **kw) -> subprocess.CompletedProcess:
@@ -68,6 +74,8 @@ class Target:
     def remove(self, rel: str) -> None: ...
     def alive(self) -> bool:
         return True
+
+    def finish(self) -> None: ...
 
 
 class Android(Target):
@@ -91,7 +99,7 @@ class Android(Target):
         self.sh("pm", "grant", APP_ID, "android.permission.POST_NOTIFICATIONS")
         self.sh("am", "force-stop", APP_ID)
         self.sh(f"mkdir -p {self.docs} && touch {self.docs}/.kioku-dev")
-        self.sh("am", "start", "-n", f"{APP_ID}/.KiokuActivity", "--ez", "dev", "true")
+        self.sh("am", "start", "-n", f"{APP_ID}/io.ankidesk.kioku.KiokuActivity", "--ez", "dev", "true")
 
     def put(self, local: str, rel: str) -> bool:
         return run(self.adb + ["push", local, f"{self.docs}/{rel}"]).returncode == 0
@@ -175,8 +183,28 @@ class Iphone(Target):
         return p.returncode == 0
 
     def launch(self) -> None:
-        run(["xcrun", "devicectl", "device", "process", "launch", "--device", self.dev,
-             "--terminate-existing", "--environment-variables", '{"KIOKU_DEV": "1"}', APP_ID])
+        # opened again by hand (or after a refused launch) the app has no
+        # KIOKU_DEV: the file keeps the command channel on until finish()
+        with tempfile.NamedTemporaryFile("w", suffix=".txt") as f:
+            self.copy("to", f.name, "Documents/.kioku-dev")
+        waiting = False
+        for _ in range(60):
+            p = run(["xcrun", "devicectl", "device", "process", "launch", "--device", self.dev,
+                     "--terminate-existing", "--environment-variables", '{"KIOKU_DEV": "1"}', APP_ID])
+            if p.returncode == 0:
+                return
+            if "Locked" not in p.stdout + p.stderr:
+                sys.exit(f"Kioku doesn't start on the iPhone: {(p.stderr or p.stdout).strip()[-400:]}")
+            if not waiting:
+                print("!! the iPhone is locked: unlock it to go on", flush=True)
+                waiting = True
+            time.sleep(5)
+        sys.exit("the iPhone stayed locked")
+
+    def finish(self) -> None:
+        # with the file, every later start would keep the screen on
+        command(self, "import os; from kioku.devtools import DOCUMENTS as d; "
+                "os.remove(os.path.join(d, '.kioku-dev')); print('removed')", 20)
 
     def put(self, local: str, rel: str) -> bool:
         # devicectl reports a failure when the app picked the file up first
@@ -234,6 +262,10 @@ def _answer():
         elif mw is not None and w is getattr(mw, "profileDiag", None):
             mw.profileForm.profiles.setCurrentRow(0)
             mw.onOpenProfile()
+        elif type(w).__name__ == "CampaignDialog":
+            # Kioku RWKV: the fork's invitation to donate the review history;
+            # accepting it uploads the test collection, so answer Later
+            w.reject()
         elif isinstance(w, QDialog):
             w.accept()
 QTimer.singleShot(0, _answer)
@@ -376,7 +408,8 @@ def main() -> int:
     if not args.target:
         ap.error("target required")
     target: Target = {"android": Android, "ios-sim": IosSim, "ios": Iphone}[args.target](args.device)
-    expected = versions().get("ANKI_TAG", "")
+    # the version Anki reports: its release tag, or the fork's own (rwkv.env)
+    expected = versions().get("ANKI_APP_VERSION") or versions().get("ANKI_TAG", "")
 
     print(f"== {args.target}: {'relaunching Kioku' if not args.no_launch else 'using the running app'}")
     if not args.no_launch:
@@ -400,6 +433,8 @@ def main() -> int:
                 print(f"  FAIL  {r['test']}: {r['detail']}")
         ok = sum(r["status"] == "pass" for r in sections["sweep"][0])
         print(f"  {ok}/{len(sections['sweep'][0])} steps ok" + (f"; {sections['sweep'][1]}" if sections['sweep'][1] else ""))
+
+    target.finish()
 
     flows = sections["flows"][0]
     info = next((r["detail"] for r in flows if r["test"] == "version"), "")

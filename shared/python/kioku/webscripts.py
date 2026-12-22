@@ -18,6 +18,41 @@ CONSOLE = "console"
 SELECTION = "selection"
 TAP = "tap"
 
+# A page can call pycmd/bridgeCommand before Anki's bridge script has
+# connected its channel: that script sets them asynchronously, on desktop
+# within milliseconds, here over the native web view later, and a call made
+# sooner threw "bridgeCommand is not a function" and was lost. Kioku RWKV's
+# Anki fork reports each card it shows that way at once, and a lost report
+# left the review screen ignoring Show Answer. Early calls wait in a queue
+# and go out once the real functions are set (for 30 s at most: a page
+# without the bridge keeps the stand-ins).
+BRIDGE_QUEUE = r"""
+(function () {
+    if (window.__kiokuBridgeQueue) return;
+    var queue = [];
+    window.__kiokuBridgeQueue = queue;
+    function early(arg, cb) {
+        if (queue.length < 200) queue.push([arg, cb]);
+        return false;
+    }
+    window.pycmd = window.bridgeCommand = early;
+    var waited = 0;
+    var timer = setInterval(function () {
+        waited += 20;
+        var real = window.bridgeCommand !== early ? window.bridgeCommand
+            : window.pycmd !== early ? window.pycmd : null;
+        if (typeof real === "function") {
+            clearInterval(timer);
+            if (window.pycmd === early) window.pycmd = real;
+            if (window.bridgeCommand === early) window.bridgeCommand = real;
+            queue.splice(0).forEach(function (c) { real(c[0], c[1]); });
+        } else if (waited > 30000) {
+            clearInterval(timer);
+        }
+    }, 20);
+})();
+"""
+
 # Stand-in for qwebchannel.js: calls on channel.objects.<name>.<method>(...)
 # go to Python. Also console capture, selection and tap tracking.
 PRELUDE = r"""
