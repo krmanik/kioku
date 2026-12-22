@@ -92,6 +92,96 @@ def test_ios_main_window_keeps_webkits_handling(ios_keyboard, monkeypatch) -> No
     assert windows.keyboard_overlap(mw) == 0
 
 
+def test_iphone_title_bar_closes_the_keyboard(ios_keyboard, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    # GitHub issue #46: WebKit's bar above the keyboard is hidden where the
+    # title bar has a button that closes it, while the keyboard is open
+    import aqt
+    import kioku_platform
+    from aqt.qt import QDialog, QMargins
+
+    from kioku.webengine import QWebEngineView
+
+    closed = []
+    monkeypatch.setattr(aqt, "mw", QWidget(), raising=False)
+    monkeypatch.setattr(windows, "_safe_area", lambda w: QMargins(0, 59, 0, 34))
+    monkeypatch.setattr(kioku_platform, "keyboard_closer", lambda: lambda: closed.append(1), raising=False)
+    ios_keyboard["rect"] = None
+    manager = windows.WindowManager(app)
+    w = QDialog()
+    view = QWebEngineView(w)
+    try:
+        assert view.page()._on_form_bar()  # no title bar yet
+        w.setGeometry(0, 0, 430, 932)
+        w.show()
+        app.processEvents()
+        bar = manager._bar(w)
+        assert bar is not None and bar.keyboard_button is None
+        assert not view.page()._on_form_bar()
+        ios_keyboard["rect"] = (0.0, 585.0, 430.0, 347.0)
+        manager._keyboard_changed()
+        app.processEvents()
+        button = bar.keyboard_button
+        assert button is not None and button.isVisible()
+        assert bar.rect().contains(button.mapTo(bar, button.rect().bottomRight()))
+        button.click()
+        assert closed == [1]
+        ios_keyboard["rect"] = None
+        manager._keyboard_changed()
+        assert button.isHidden()
+        ios_keyboard["rect"] = (0.0, 585.0, 430.0, 347.0)
+        manager._keyboard_changed()
+        assert not button.isHidden()
+        # an add-on's window without the title bar keeps WebKit's bar
+        w.setProperty(windows.HIDE_TITLE_BAR, True)
+        app.processEvents()
+        assert view.page()._on_form_bar()
+    finally:
+        app.removeEventFilter(manager)
+        w.close()
+
+
+def test_title_keeps_its_start(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    # Browse's title beside the Sidebar and keyboard buttons
+    w = QWidget()
+    w.setWindowTitle("Browse (1 of 1000 cards selected)")
+    bar = windows.TitleBar(w)
+    sidebar = bar.add_action("Sidebar", lambda: None)
+    try:
+        for width, whole in ((900, True), (300, False), (900, True)):
+            w.resize(width, 400)
+            w.show()
+            bar.place(windows.QMargins())
+            app.processEvents()
+            title = bar._title.text()
+            assert title.startswith("Browse") if whole else title.endswith("…")
+            assert (title == w.windowTitle()) is whole
+            assert sidebar.width() >= sidebar.sizeHint().width()
+    finally:
+        w.close()
+
+
+def test_ipad_title_bar_has_no_keyboard_button(ios_keyboard, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import aqt
+    import kioku_platform
+    from aqt.qt import QDialog, QMargins
+
+    monkeypatch.setattr(aqt, "mw", QWidget(), raising=False)
+    monkeypatch.setattr(windows, "_safe_area", lambda w: QMargins())
+    monkeypatch.setattr(kioku_platform, "keyboard_closer", lambda: None, raising=False)
+    manager = windows.WindowManager(app)
+    w = QDialog()
+    try:
+        w.setGeometry(0, 0, 430, 932)
+        w.show()
+        app.processEvents()
+        manager._keyboard_changed()
+        assert manager._bar(w).keyboard_button is None
+        assert not windows.closes_keyboard(w)
+    finally:
+        app.removeEventFilter(manager)
+        w.close()
+
+
 def test_ios_keyboard_doesnt_grow_a_window_past_the_screen(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     # TestFlight (iPad landscape): after a field of the filtered deck
     # dialog had the keyboard, the dialog's buttons were gone. Its layout

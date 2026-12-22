@@ -148,7 +148,7 @@ def _replace(cls_name: bytes, name: str, kind: Any, handler: Any) -> None:
     cls = _objc.objc_getClass(cls_name)
     method = _objc.class_getInstanceMethod(cls, _objc.sel_registerName(name.encode())) if cls else None
     if not method:
-        logger.warning("no %s in %s: keys may not reach Qt", name, cls_name.decode())
+        logger.warning("no %s in %s to replace", name, cls_name.decode())
         return
     hook = kind(handler)
     _hooks.append(hook)
@@ -200,6 +200,9 @@ def install() -> None:
     }.items():
         _replace(b"WKContentView", name, _PRESSES, handler)
     _replace(b"QIOSViewController", "keyCommands", _GETTER, _key_commands)
+    from . import formbar
+
+    formbar.install()
     try:
         disable_undo_gestures()
     except Exception:

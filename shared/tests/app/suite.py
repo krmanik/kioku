@@ -585,6 +585,58 @@ def t_editor_keyboard_toolbar():
     return f"toolbar at {toolbar}, editor ends {bottom}, keyboard at {top:.0f}"
 
 
+def t_editor_keyboard_button():
+    """GitHub issue #46 (iPhone): WebKit's bar (^ v and a check mark) above
+    the keyboard took 68 points of the Add and Edit windows. It is gone, and
+    the title bar has a button that closes the keyboard while it is open: a
+    tap beside the fields doesn't. A number pad (Deck Options) keeps the
+    bar, it has no Return key."""
+    if sys.platform != "ios":
+        raise Skip(sys.platform)
+    import kioku_platform
+    from kioku import windows
+    from kioku_platform.webview import _content_view
+    from rubicon.objc.runtime import objc_id, send_message
+
+    if kioku_platform.keyboard_closer() is None:
+        raise Skip("not an iPhone")
+    win, web, chooser, first_notetype = yield from open_editor()
+
+    def bar() -> bool:
+        content = _content_view(web.page()._web.webview)
+        return bool(send_message(content, "inputAccessoryView", restype=objc_id, argtypes=[]).value)
+
+    def button() -> bool:
+        b = windows.WindowManager._bar(win).keyboard_button
+        return b is not None and b.isVisible()
+
+    try:
+        native = web.page()._web
+        yield Until(native.typing_focus, 10, "a field takes typing")
+        yield Until(button, 5, "the keyboard button in the title bar")
+        native.type_text("kioku")
+        typing = bar()
+        height = kioku_platform.keyboard_frame()[3]
+        windows.WindowManager._bar(win).keyboard_button.click()
+        yield Until(lambda: kioku_platform.keyboard_frame() is None, 5, "keyboard closed")
+        yield Until(lambda: not button(), 5, "the keyboard button hidden")
+        check(not native.typing_focus(), "the field still takes typing")
+        text = yield kt(web, "html()")
+        yield Js(web, "(function(){var i=document.createElement('input');i.type='number';"
+                      "i.id='kiokuPad';i.inputMode='numeric';document.body.prepend(i);return 1;})()")
+        web.setFocus()
+        yield Js(web, "(document.getElementById('kiokuPad').focus(), 1)")
+        yield Until(native.typing_focus, 5, "the number field takes typing")
+        pad = bar()
+        yield Js(web, "(document.getElementById('kiokuPad').remove(), 1)")
+    finally:
+        yield from close_editor(win, web, chooser, first_notetype)
+    check("kioku" in (text or ""), f"the field has {text!r} after the keyboard closed")
+    check(not typing, "WebKit's bar is above the keyboard in the Add window")
+    check(pad, "a number pad lost WebKit's bar")
+    return f"no bar in Add (keyboard {height:.0f} pt), closed from the title bar; number pad keeps its bar"
+
+
 def t_pinch_zoom():
     """GitHub issue #44: cards zoom with two fingers on Android, as in
     AnkiDroid. Android's WebView does only with its built-in zoom on: the
@@ -2502,6 +2554,7 @@ TESTS = [
     ("editor-formatting", t_editor_formatting),
     ("editor-caret", t_editor_caret),
     ("editor-keyboard-toolbar", t_editor_keyboard_toolbar),
+    ("editor-keyboard-button", t_editor_keyboard_button),
     ("deck-list", t_deck_browser),
     ("page-zoom", t_page_zoom),
     ("pinch-zoom", t_pinch_zoom),

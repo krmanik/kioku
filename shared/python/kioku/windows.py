@@ -26,8 +26,8 @@ import sys
 from typing import Any
 
 from PyQt6 import sip
-from PyQt6.QtCore import QEvent, QMargins, QObject, QRect, QRectF, QSignalBlocker, QSize, Qt, QTimer
-from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtCore import QEvent, QMargins, QObject, QPointF, QRect, QRectF, QSignalBlocker, QSize, Qt, QTimer
+from PyQt6.QtGui import QGuiApplication, QPainter, QPen, QPolygonF
 from PyQt6.QtWidgets import (
     QApplication,
     QAbstractItemView,
@@ -73,6 +73,51 @@ SAFE_AREA_HOOKED = "kiokuSafeAreaHooked"
 SIDES = ("top", "right", "bottom", "left")
 
 
+class KeyboardButton(QPushButton):
+    """Closes the on-screen keyboard: a keyboard with an arrow under it, as
+    on the key iPad keyboards have for this."""
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setFlat(True)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setFixedSize(BAR_HEIGHT, BAR_HEIGHT - 8)
+        self.setAccessibleName("Hide keyboard")
+
+    def paintEvent(self, evt: Any) -> None:
+        super().paintEvent(evt)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        color = self.palette().buttonText().color()
+        p.setPen(QPen(color, 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.translate(self.width() / 2, self.height() / 2)
+        p.drawRoundedRect(QRectF(-12, -10, 24, 14), 2.5, 2.5)
+        for y in (-6.5, -3):
+            for x in (-7.5, -2.5, 2.5, 7.5):
+                p.drawPoint(QPointF(x, y))
+        p.drawLine(QPointF(-5, 0.8), QPointF(5, 0.8))
+        p.drawPolyline(QPolygonF([QPointF(-4, 7.5), QPointF(0, 10.5), QPointF(4, 7.5)]))
+
+
+class TitleLabel(QLabel):
+    """The window's title, its end cut off with an ellipsis where the bar's
+    buttons leave too little room for it (a QLabel cuts both ends)."""
+
+    _full = ""
+
+    def set_title(self, text: str) -> None:
+        self._full = text
+        self._elide()
+
+    def resizeEvent(self, evt: Any) -> None:
+        super().resizeEvent(evt)
+        self._elide()
+
+    def _elide(self) -> None:
+        width = self.contentsRect().width()
+        self.setText(self.fontMetrics().elidedText(self._full, Qt.TextElideMode.ElideRight, width))
+
+
 class TitleBar(QWidget):
     def __init__(self, window: QWidget) -> None:
         super().__init__(window)
@@ -89,7 +134,7 @@ class TitleBar(QWidget):
         font.setBold(True)
         close.setFont(font)
 
-        self._title = QLabel(self)
+        self._title = TitleLabel(self)
         self._title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         font = self._title.font()
@@ -99,8 +144,10 @@ class TitleBar(QWidget):
         # right side: optional action button, else a spacer that keeps the
         # title centred
         self._right = QWidget(self)
-        self._right.setFixedWidth(close.sizeHint().width())
+        self._side = close.sizeHint().width()
+        self._right.setFixedWidth(self._side)
         QHBoxLayout(self._right).setContentsMargins(0, 0, 0, 0)
+        self.keyboard_button: KeyboardButton | None = None
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(8, 0, 8, 0)
@@ -115,11 +162,30 @@ class TitleBar(QWidget):
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         button.clicked.connect(callback)
         self._right.layout().addWidget(button)
-        self._right.setFixedWidth(max(self._right.width(), button.sizeHint().width()))
+        button.show()  # a layout leaves hidden widgets out of its size
+        self._fit_right()
         return button
 
+    def _fit_right(self) -> None:
+        layout = self._right.layout()
+        layout.invalidate()
+        self._right.setFixedWidth(max(self._side, layout.sizeHint().width()))
+
+    def show_keyboard_button(self, shown: bool) -> None:
+        """The button that closes the on-screen keyboard, while it is open."""
+        button = self.keyboard_button
+        if button is None:
+            if not shown:
+                return
+            button = self.keyboard_button = KeyboardButton(self._right)
+            button.clicked.connect(lambda: _keyboard_closer()())
+            self._right.layout().addWidget(button, 0, Qt.AlignmentFlag.AlignRight)
+        if button.isHidden() == shown:
+            button.setVisible(shown)
+            self._fit_right()
+
     def update_title(self) -> None:
-        self._title.setText(self._window.windowTitle())
+        self._title.set_title(self._window.windowTitle())
 
     def place(self, safe: QMargins) -> None:
         # in landscape, Back and the title keep clear of the notch
@@ -129,8 +195,6 @@ class TitleBar(QWidget):
 
     def paintEvent(self, evt: Any) -> None:
         super().paintEvent(evt)
-        from PyQt6.QtGui import QPainter
-
         p = QPainter(self)
         p.setPen(self.palette().mid().color())
         p.drawLine(0, self.height() - 1, self.width(), self.height() - 1)
@@ -152,8 +216,6 @@ class PopupBorder(QWidget):
         self.raise_()
 
     def paintEvent(self, evt: Any) -> None:
-        from PyQt6.QtGui import QPainter
-
         p = QPainter(self)
         p.setPen(self.palette().mid().color())
         p.drawRect(self.rect().adjusted(0, 0, -1, -1))
@@ -431,6 +493,21 @@ def _platform_keyboard() -> tuple[float, float, float, float] | None:
 
     frame = getattr(kioku_platform, "keyboard_frame", None)
     return frame() if frame is not None else None
+
+
+def _keyboard_closer() -> Any:
+    """What closes the on-screen keyboard; None where the keyboard has a
+    key or gesture for it (all but the iPhone)."""
+    import kioku_platform
+
+    closer = getattr(kioku_platform, "keyboard_closer", None)
+    return closer() if closer is not None else None
+
+
+def closes_keyboard(w: QWidget) -> bool:
+    """Whether the window's title bar has a button for that."""
+    bar = WindowManager._bar(w)
+    return bar is not None and not bar.isHidden() and _keyboard_closer() is not None
 
 
 def _keyboard_rect() -> QRectF | None:
@@ -858,6 +935,7 @@ class WindowManager(QObject):
             w.setContentsMargins(*margins)
         if titled:
             bar.place(safe)
+            bar.show_keyboard_button(keyboard_overlap(w) > 0 and closes_keyboard(w))
         if edge or w.property(SAFE_AREA_HOOKED):
             # zeros once it is no longer edge to edge
             _publish_safe_area(w)
