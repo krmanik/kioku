@@ -35,8 +35,8 @@
     </td>
     <td width="1000">
       Android 9 or newer<br>
-      <a href="https://github.com/krmanik/kioku/releases/download/v0.2.14/Kioku-Android-0.2.14-arm64.apk"><img src="https://img.shields.io/github/v/release/krmanik/kioku?label=Download&color=1E7F3C&labelColor=333333&style=for-the-badge" alt="Download Kioku for Android"></a><br>
-      <a href="https://krmanik.github.io/kioku/install/android.html">Help</a> · or <a href="https://github.com/krmanik/kioku/releases/download/v0.2.14/Kioku-Termux-0.2.14-arm64.apk">Termux</a>: Kioku in a small Linux desktop, for Android 7 or newer
+      <a href="https://github.com/krmanik/kioku/releases/download/v0.2.15/Kioku-Android-0.2.15-arm64.apk"><img src="https://img.shields.io/github/v/release/krmanik/kioku?label=Download&color=1E7F3C&labelColor=333333&style=for-the-badge" alt="Download Kioku for Android"></a><br>
+      <a href="https://krmanik.github.io/kioku/install/android.html">Help</a> · or <a href="https://github.com/krmanik/kioku/releases/download/v0.2.15/Kioku-Termux-0.2.15-arm64.apk">Termux</a>: Kioku in a small Linux desktop, for Android 7 or newer
     </td>
   </tr>
   <tr>
@@ -47,7 +47,7 @@
     <td width="1000">
       iOS 17 or newer<br>
       <a href="https://forms.gle/fw4YMTdGbgD8nqPe8"><img src="https://img.shields.io/badge/TestFlight-join%20beta-0D96F6?labelColor=333333&style=for-the-badge" alt="Get Kioku with TestFlight"></a><br>
-      <a href="https://krmanik.github.io/kioku/install/ios.html">Help</a> · or sideload it with <a href="https://krmanik.github.io/kioku/install/ios.html#altstore-recommended">AltStore</a> or the <a href="https://github.com/krmanik/kioku/releases/download/v0.2.14/Kioku-iOS-0.2.14-unsigned.ipa">.ipa file</a>
+      <a href="https://krmanik.github.io/kioku/install/ios.html">Help</a> · or sideload it with <a href="https://krmanik.github.io/kioku/install/ios.html#altstore-recommended">AltStore</a> or the <a href="https://github.com/krmanik/kioku/releases/download/v0.2.15/Kioku-iOS-0.2.15-unsigned.ipa">.ipa file</a>
     </td>
   </tr>
   <tr>
