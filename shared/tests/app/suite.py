@@ -129,6 +129,15 @@ def close_extra_windows() -> None:
                 pass
 
 
+def decline_campaign() -> None:
+    """Kioku RWKV: the fork's invitation to donate the review history comes
+    up when its server has answered, over whatever a test has open. Answer
+    Later, never Upload: that sends this collection."""
+    for w in QApplication.topLevelWidgets():
+        if type(w).__name__ == "CampaignDialog" and w.isVisible():
+            w.reject()
+
+
 def body_text(web: AnkiWebView) -> Js:
     return Js(web, "document.body ? document.body.innerText : ''")
 
@@ -277,8 +286,9 @@ def t_add_window():
     mw.onAddCard()
     yield Until(lambda: windows_of("NewAddCards") or windows_of("AddCards"), 15, "Add window")
     win = (windows_of("NewAddCards") or windows_of("AddCards"))[0]
-    active = type(aqt.dialogs.activeWindow()).__name__
-    check(active == type(win).__name__, f"activeWindow() is {active}")
+    # once the keyboard focus has reached it
+    yield Until(lambda: type(aqt.dialogs.activeWindow()) is type(win), 10,
+                "activeWindow() is the Add window")
     editor = win.editor
     web = editor.web
     fields = 0
@@ -2563,6 +2573,10 @@ def write(record: dict) -> None:
 
 class Runner:
     def __init__(self) -> None:
+        self.invitations = QTimer()
+        self.invitations.setInterval(300)
+        self.invitations.timeout.connect(decline_campaign)
+        self.invitations.start()
         wanted = set(ONLY) | ALWAYS
         for name in ONLY:
             wanted.update(NEEDS.get(name, []))
@@ -2575,6 +2589,7 @@ class Runner:
     def next_test(self) -> None:
         self.index += 1
         if self.index >= len(self.tests):
+            self.invitations.stop()
             write({"done": True})
             return
         name, fn = self.tests[self.index]

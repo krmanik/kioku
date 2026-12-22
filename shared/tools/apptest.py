@@ -75,6 +75,8 @@ class Target:
     def alive(self) -> bool:
         return True
 
+    def finish(self) -> None: ...
+
 
 class Android(Target):
     name = "android"
@@ -181,8 +183,28 @@ class Iphone(Target):
         return p.returncode == 0
 
     def launch(self) -> None:
-        run(["xcrun", "devicectl", "device", "process", "launch", "--device", self.dev,
-             "--terminate-existing", "--environment-variables", '{"KIOKU_DEV": "1"}', APP_ID])
+        # opened again by hand (or after a refused launch) the app has no
+        # KIOKU_DEV: the file keeps the command channel on until finish()
+        with tempfile.NamedTemporaryFile("w", suffix=".txt") as f:
+            self.copy("to", f.name, "Documents/.kioku-dev")
+        waiting = False
+        for _ in range(60):
+            p = run(["xcrun", "devicectl", "device", "process", "launch", "--device", self.dev,
+                     "--terminate-existing", "--environment-variables", '{"KIOKU_DEV": "1"}', APP_ID])
+            if p.returncode == 0:
+                return
+            if "Locked" not in p.stdout + p.stderr:
+                sys.exit(f"Kioku doesn't start on the iPhone: {(p.stderr or p.stdout).strip()[-400:]}")
+            if not waiting:
+                print("!! the iPhone is locked: unlock it to go on", flush=True)
+                waiting = True
+            time.sleep(5)
+        sys.exit("the iPhone stayed locked")
+
+    def finish(self) -> None:
+        # with the file, every later start would keep the screen on
+        command(self, "import os; from kioku.devtools import DOCUMENTS as d; "
+                "os.remove(os.path.join(d, '.kioku-dev')); print('removed')", 20)
 
     def put(self, local: str, rel: str) -> bool:
         # devicectl reports a failure when the app picked the file up first
@@ -411,6 +433,8 @@ def main() -> int:
                 print(f"  FAIL  {r['test']}: {r['detail']}")
         ok = sum(r["status"] == "pass" for r in sections["sweep"][0])
         print(f"  {ok}/{len(sections['sweep'][0])} steps ok" + (f"; {sections['sweep'][1]}" if sections['sweep'][1] else ""))
+
+    target.finish()
 
     flows = sections["flows"][0]
     info = next((r["detail"] for r in flows if r["test"] == "version"), "")
