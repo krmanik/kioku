@@ -1568,6 +1568,32 @@ Not run: the reporter's phone (model unknown), Android 12+ devices, the
 emulator suite.
 
 
+## Kioku RWKV on fork build 127, Android and iOS (2026-12-22, issue #26)
+
+The fork's release `26.11b1+fsrs7.build.127`. Android 13 emulator (2 GB of
+memory), iPhone 17 Pro Max simulator (iOS 27.1), dev builds; the regular app
+(Anki 26.11) built from the same source.
+
+| Test | Result |
+| --- | --- |
+| Kioku RWKV, Android: full in-app suite + crash sweep | ✅ 70 passed, 8 skipped, 22/22 windows. The run before: `https` failed (the emulator had lost its network), `browse` once (the test read the active window before the focus reached it; it waits now), `rwkv` (wrong preset key in the test) |
+| Kioku RWKV, iOS: full in-app suite + crash sweep | ✅ 70 passed, 8 skipped, 22/22 windows |
+| `review-edit`, which failed in 3 of 4 full runs on build 124 | ✅ in 2 full runs and 5 runs of the 21 tests up to it. Nothing in Kioku was changed for it, so the cause is not known |
+| 20,000 cards, 120,000 reviews (synthetic): RWKV state built from the whole history on the emulator, the process's highest memory | ✅ Tiny 5.5 s, 607 MB; Small (default) 8 to 17 s, 611 MB; Big 16.5 s, 761 MB (before a build: 540 to 690 MB) |
+| Links: `kioku-rwkv://…/addnote` | ✅ Android and iOS: the note is added in Kioku RWKV; `kioku://` opens the regular app (Android) |
+| Sync between regular Anki 26.11 and the fork (host), regular Anki's sync server: reviews, new cards and preset changes from both | ✅ no full sync; FSRS-6 parameters and the RWKV options survive the other side's changes |
+| The fork's first Check Database | the next sync is a full one (the fork marks it once on purpose); in the manual |
+| A preset with FSRS-6 parameters, opened by the fork | uses FSRS-7 with the fork's default parameters at once; in the manual |
+| Host tests against the fork (`KIOKU_FLAVOR=rwkv shared/tests/run.sh`) | ✅ 424 passed, 1 skipped (AnkiDroid's core only) |
+| Host tests, regular Anki | ✅ 425 passed |
+| Regular Kioku, Android: full in-app suite + crash sweep | ✅ 69 passed, 9 skipped, 22/22 windows |
+| Regular Kioku, iOS: full in-app suite + crash sweep | ✅ 69 passed, 9 skipped, 22/22 windows |
+| GitHub Actions, flavor `rwkv`: signed APK, unsigned IPA | ✅ 125 MB, 110 MB |
+
+Not run: a real phone, AnkiWeb, TestFlight (`KIOKU_FLAVOR=rwkv
+ios/tools/testflight.sh` needs an App ID of its own), a tag
+`rwkv-v*` (`release-rwkv.yml`).
+
 ## Kioku RWKV, Android emulator (2026-12-13, issue #26)
 
 A separate app (`io.ankidesk.kioku.rwkv`, `KIOKU_FLAVOR=rwkv`) on

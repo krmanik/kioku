@@ -18,8 +18,6 @@ CONSOLE = "console"
 SELECTION = "selection"
 TAP = "tap"
 
-# Stand-in for qwebchannel.js: calls on channel.objects.<name>.<method>(...)
-# go to Python. Also console capture, selection and tap tracking.
 # A page can call pycmd/bridgeCommand before Anki's bridge script has
 # connected its channel: that script sets them asynchronously, on desktop
 # within milliseconds, here over the native web view later, and a call made
@@ -55,6 +53,8 @@ BRIDGE_QUEUE = r"""
 })();
 """
 
+# Stand-in for qwebchannel.js: calls on channel.objects.<name>.<method>(...)
+# go to Python. Also console capture, selection and tap tracking.
 PRELUDE = r"""
 (function () {
     if (window.__kioku) return;
