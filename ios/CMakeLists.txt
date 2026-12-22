@@ -20,6 +20,7 @@ set(KIOKU_BUILD "1" CACHE STRING "Build number (CFBundleVersion)")
 set(KIOKU_ANKI_SRC_NAME "anki" CACHE STRING "Anki source folder in deps/")
 set(KIOKU_APP_ID "io.ankidesk.kioku" CACHE STRING "Bundle identifier")
 set(KIOKU_APP_NAME "Kioku" CACHE STRING "App name under the icon")
+set(KIOKU_SCHEME "kioku" CACHE STRING "Scheme of the app's links (kioku/urlscheme.py)")
 set(KIOKU_SITE "${CMAKE_SOURCE_DIR}/build/site" CACHE PATH "site-packages folder to bundle")
 
 set(DEPS ${CMAKE_SOURCE_DIR}/deps)

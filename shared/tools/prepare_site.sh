@@ -19,7 +19,11 @@ rm -rf "$SITE" && mkdir -p "$SITE"
 
 grep -vE '^(orjson|rpds-py|markupsafe)==|^ *#' "$SHARED/requirements.txt" > "$TMP/pure.txt"
 if [ -n "${KIOKU_EXTRA_REQUIREMENTS:-}" ]; then
-    grep -vE '^ *#' "$SHARED/$KIOKU_EXTRA_REQUIREMENTS" >> "$TMP/pure.txt"
+    # a package in both files: the extra file's version
+    grep -vE '^ *#' "$SHARED/$KIOKU_EXTRA_REQUIREMENTS" > "$TMP/extra.txt"
+    sed 's/==.*/==/; s/^/^/' "$TMP/extra.txt" > "$TMP/names.txt"
+    grep -vf "$TMP/names.txt" "$TMP/pure.txt" | cat - "$TMP/extra.txt" > "$TMP/both.txt"
+    mv "$TMP/both.txt" "$TMP/pure.txt"
 fi
 if [ "${ANKI_WHEELS:-pypi}" = source ]; then
     mkdir -p "$TMP/anki"
@@ -39,16 +43,27 @@ fi
 for w in "$TMP"/wheels/*.whl "$TMP"/anki/*.whl; do unzip -qo -DD "$w" -d "$SITE"; done
 find "$SITE" -name '*.so' -delete
 # Kioku RWKV: the fork ships every RWKV model it has tried (~94 MB); keep
-# the default ones (shared/rwkv.env KIOKU_RWKV_MODELS). Its PyTorch
-# reference model (.pth) only serves its benchmarks, and its wheel has a
-# second copy of the models in _aqt/ that nothing reads (aqt.rwkv_model
-# loads them from aqt/rwkv_inference).
+# the default ones (shared/rwkv.env KIOKU_RWKV_MODELS) and the notice on
+# their terms (WEIGHTS-NOTICE.md). Its PyTorch reference model (.pth) only
+# serves its benchmarks.
 RWKV=$SITE/aqt/rwkv_inference
 if [ -d "$RWKV" ] && [ -n "${KIOKU_RWKV_MODELS:-}" ]; then
-    rm -rf "$RWKV"/*.pth "$SITE/_aqt/rwkv_inference"
+    rm -rf "$RWKV"/*.pth
+    for name in $KIOKU_RWKV_MODELS; do
+        [ -d "$RWKV/$name" ] || { echo "the fork has no RWKV model $name" >&2; exit 1; }
+    done
     for dir in "$RWKV"/sm*/; do
         case " $KIOKU_RWKV_MODELS " in *" $(basename "$dir") "*) ;; *) rm -rf "$dir" ;; esac
     done
+fi
+
+# What differs in Kioku's Python code between the apps (kioku/flavor.py)
+if [ -n "${KIOKU_FLAVOR:-}" ]; then
+    cat > "$SITE/kioku_flavor.py" <<EOF_FLAVOR
+"""Written by shared/tools/prepare_site.sh from shared/$KIOKU_FLAVOR.env."""
+SCHEME = "$KIOKU_SCHEME"
+RELEASES = "$KIOKU_RELEASES_URL"
+EOF_FLAVOR
 fi
 
 cp -R "$SDIST/markupsafe-$MARKUPSAFE_VERSION/src/markupsafe" "$SITE/"

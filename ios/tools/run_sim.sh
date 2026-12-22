@@ -33,7 +33,8 @@ rsync -a "$ROOT/../build/wheels/ios-sim/site/" "$ROOT/build/site$SUFFIX/"
 "$ROOT/../shared/tools/cmake_fresh.sh" "$ROOT/build/xcode-sim$SUFFIX" "$QT/iossim"
 "$QT/iossim/bin/qt-cmake" -S "$ROOT" -B "$ROOT/build/xcode-sim$SUFFIX" -G Xcode \
     -DQT_HOST_PATH="$QT/macos" -DCMAKE_OSX_SYSROOT=iphonesimulator \
-    -DCMAKE_OSX_ARCHITECTURES=arm64 -DKIOKU_ANKI_SRC_NAME="${ANKI_SRC_NAME:-anki}" -DKIOKU_APP_ID="$APP_ID" -DKIOKU_APP_NAME="$APP_NAME" -DKIOKU_SITE="$ROOT/build/site$SUFFIX" > /dev/null
+    -DCMAKE_OSX_ARCHITECTURES=arm64 -DKIOKU_ANKI_SRC_NAME="${ANKI_SRC_NAME:-anki}" -DKIOKU_APP_ID="$APP_ID" -DKIOKU_APP_NAME="$APP_NAME" \
+    -DKIOKU_SCHEME="${KIOKU_SCHEME:-kioku}" -DKIOKU_SITE="$ROOT/build/site$SUFFIX" > /dev/null
 cd "$ROOT/build/xcode-sim$SUFFIX"
 KIOKU_DEV_BUILD=1 xcodebuild -project Kioku.xcodeproj -target Kioku -configuration Release \
     -sdk iphonesimulator -arch arm64 CODE_SIGN_IDENTITY=- \

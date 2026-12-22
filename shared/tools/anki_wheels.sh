@@ -6,7 +6,9 @@
 # Usage: anki_wheels.sh <anki dir>
 set -euo pipefail
 DIR=$(cd "$1" && pwd)
-STAMP="$(git -C "$DIR" rev-parse HEAD) $(git -C "$DIR" diff | shasum | cut -c1-12)"
+# the patches add files too, which git diff wouldn't show
+PATCHES=$(cd "$(dirname "$0")/../patches" && cat anki-*.patch | shasum | cut -c1-12)
+STAMP="$(git -C "$DIR" rev-parse HEAD) $PATCHES"
 if [ "$(cat "$DIR/out/wheels.stamp" 2> /dev/null)" != "$STAMP" ] \
     || ! ls "$DIR"/out/wheels/aqt-*.whl > /dev/null 2>&1; then
     rm -rf "$DIR/out/wheels"

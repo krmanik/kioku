@@ -27,9 +27,12 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+from kioku import flavor
+
 logger = logging.getLogger("kioku.urlscheme")
 
-SCHEME = "kioku"
+# kioku, or kioku-rwkv in Kioku RWKV
+SCHEME = flavor.SCHEME
 ACTIONS = ("addnote", "sync", "search")
 # The add screen's lists (aqt.editor_legacy pics/audio)
 IMAGE_EXTS = {"jpg", "jpeg", "png", "gif", "svg", "webp", "ico", "avif"}

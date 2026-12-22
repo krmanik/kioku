@@ -62,10 +62,15 @@ if [ "$APP_ID" != io.ankidesk.kioku ]; then
         's/^( *)defaultConfig \{/$&\n$1    applicationId "$ENV{APP_ID}"/' "$BUILD/package/build.gradle"
     APP_ID=$APP_ID APP_NAME=$APP_NAME perl -pi -e \
         's/android:label="Kioku"/android:label="$ENV{APP_NAME}"/' "$BUILD/package/AndroidManifest.xml"
+    SCHEME=$KIOKU_SCHEME perl -pi -e \
+        's/android:scheme="kioku"/android:scheme="$ENV{SCHEME}"/' "$BUILD/package/AndroidManifest.xml"
     APP_ID=$APP_ID perl -pi -e \
         's/android:targetPackage="io\.ankidesk\.kioku"/android:targetPackage="$ENV{APP_ID}"/' \
         "$BUILD/package/res/xml/shortcuts.xml"
     grep -q "applicationId \"$APP_ID\"" "$BUILD/package/build.gradle"
+    grep -q "android:label=\"$APP_NAME\"" "$BUILD/package/AndroidManifest.xml"
+    grep -q "android:scheme=\"$KIOKU_SCHEME\"" "$BUILD/package/AndroidManifest.xml"
+    grep -q "android:targetPackage=\"$APP_ID\"" "$BUILD/package/res/xml/shortcuts.xml"
 fi
 "$ROOT/tools/pack_python.sh" "$SITE" "$BUILD/package/assets/python.zip"
 
