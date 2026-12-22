@@ -98,9 +98,13 @@ android)
         CIBW_ENVIRONMENT="CFLAGS=-I$PREFIX/include LDFLAGS=-L$PREFIX/lib PKG_CONFIG_PATH=$PREFIX/lib/pkgconfig ZLIB_ROOT=$ZLIB"
     # Rust ignores LDFLAGS: 16 KB pages (Android 15+ devices) and libpython
     # (Android resolves extension modules' Python symbols only through it;
-    # PyO3's abi3 build leaves it out) go in RUSTFLAGS
+    # PyO3's abi3 build leaves it out) go in RUSTFLAGS. The constraints: its
+    # build takes the newest maturin otherwise (pip or uv, whichever
+    # cibuildwheel uses)
+    PINS=$WORK/build-constraints.txt
+    echo "maturin==$MATURIN_VERSION" > "$PINS"
     build_wheel cryptography "$CRYPTOGRAPHY_VERSION" \
-        CIBW_ENVIRONMENT="RUSTFLAGS='-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-lpython$PYTHON_VERSION'"
+        CIBW_ENVIRONMENT="PIP_CONSTRAINT=$PINS UV_CONSTRAINT=$PINS RUSTFLAGS='-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-lpython$PYTHON_VERSION'"
     ;;
 esac
 

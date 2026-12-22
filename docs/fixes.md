@@ -35,6 +35,7 @@ libraries, a file manager, an unrestricted file system).
 | Android: `androidx.core:core:1.17.0 requires … compile against version 36` | Qt 6.11's template pulls androidx.core 1.17 | `QT_ANDROID_COMPILE_SDK_VERSION 36` (target SDK stays 35) |
 | Android: `INSTALL_PARSE_FAILED_NO_CERTIFICATES` | Gradle's release APK is unsigned | `android/tools/build.sh` signs it with the debug key (`apksigner`) |
 | Android: a release would not install over the one before it (`INSTALL_FAILED_VERSION_DOWNGRADE`), found before 0.2.15 | versionCode was `GITHUB_RUN_NUMBER`, which each workflow counts for itself: the 0.2.14 APK came from `android.yml` run by hand (91), 0.2.15 would have come from `release.yml` (15) | hours since 1970 in `android.yml` and `termux.yml` |
+| Android on GitHub (2026-12-22): cryptography's wheel fails, `platform.system() in python, android, and the rust target … don't match` | cryptography asks for `maturin>=1.9.4,<2`, so a build without a cache takes the newest; 1.17.0, out the same day, uses the build machine's Rust target instead of `CARGO_BUILD_TARGET` | `MATURIN_VERSION` in `shared/versions.env`, passed as a pip constraint by `build_wheels.sh` |
 | Android: minimum SDK 24 not possible | Qt 6.11's prebuilt libQt6Core imports `getentropy@LIBC_P` (API 28) and API 26 functions | minSdk 28 (Android 9) |
 
 ## Runtime: Qt WebEngine replacement
