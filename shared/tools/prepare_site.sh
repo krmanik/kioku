@@ -62,7 +62,6 @@ if [ -n "${KIOKU_FLAVOR:-}" ]; then
     cat > "$SITE/kioku_flavor.py" <<EOF_FLAVOR
 """Written by shared/tools/prepare_site.sh from shared/$KIOKU_FLAVOR.env."""
 SCHEME = "$KIOKU_SCHEME"
-RELEASES = "$KIOKU_RELEASES_URL"
 EOF_FLAVOR
 fi
 

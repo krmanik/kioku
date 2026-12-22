@@ -118,9 +118,9 @@ Anki itself is in [Anki's manual](https://docs.ankiweb.net/).
 The Anki version for every variant is set in
 [`shared/versions.env`](shared/versions.env). GitHub Actions build the apps
 on a `v*` tag and attach them to the release; the Docker image is built,
-tested and pushed to `ghcr.io/krmanik/kioku-desktop` on a release. A
-`rwkv-v*` tag builds Kioku RWKV into a draft release instead
-([`release-rwkv.yml`](.github/workflows/release-rwkv.yml)).
+tested and pushed to `ghcr.io/krmanik/kioku-desktop` on a release. Kioku and
+Kioku RWKV are always built apart, each in its own job, on every change to
+`main` and for a release, which carries both apps with the same version.
 
 ## Credits
 

@@ -130,9 +130,10 @@ jobs:
 
       - name: Build the APK
         run: |
+          # versionCode: hours since 1970, as in android.yml
           ./gradlew --no-daemon :app:assembleRelease \
             -PkiokuVersionName="${{ steps.version.outputs.version }}" \
-            -PkiokuVersionCode="$GITHUB_RUN_NUMBER"
+            -PkiokuVersionCode="$(( $(date +%s) / 3600 ))"
           mkdir -p dist
           apk="dist/Kioku-Termux-${{ steps.version.outputs.version }}-arm64.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"

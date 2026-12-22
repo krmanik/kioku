@@ -34,6 +34,7 @@ libraries, a file manager, an unrestricted file system).
 | Android: Gradle `Downloading … gradle-9.3.1-bin.zip failed: timeout` | Java connects over IPv6 first, which times out on some networks (curl works) | `JAVA_TOOL_OPTIONS=-Djava.net.preferIPv4Stack=true` in `android/tools/build.sh` |
 | Android: `androidx.core:core:1.17.0 requires … compile against version 36` | Qt 6.11's template pulls androidx.core 1.17 | `QT_ANDROID_COMPILE_SDK_VERSION 36` (target SDK stays 35) |
 | Android: `INSTALL_PARSE_FAILED_NO_CERTIFICATES` | Gradle's release APK is unsigned | `android/tools/build.sh` signs it with the debug key (`apksigner`) |
+| Android: a release would not install over the one before it (`INSTALL_FAILED_VERSION_DOWNGRADE`), found before 0.2.15 | versionCode was `GITHUB_RUN_NUMBER`, which each workflow counts for itself: the 0.2.14 APK came from `android.yml` run by hand (91), 0.2.15 would have come from `release.yml` (15) | hours since 1970 in `android.yml` and `termux.yml` |
 | Android: minimum SDK 24 not possible | Qt 6.11's prebuilt libQt6Core imports `getentropy@LIBC_P` (API 28) and API 26 functions | minSdk 28 (Android 9) |
 
 ## Runtime: Qt WebEngine replacement

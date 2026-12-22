@@ -14,12 +14,11 @@ import types
 
 import kioku_platform as platform
 
-from kioku import flavor
-
 logger = logging.getLogger("kioku.patches")
 
-# Where Anki's update prompts send the user
-KIOKU_RELEASES = flavor.RELEASES
+# Where Anki's update prompts send the user (Kioku RWKV too: a release has both
+# apps)
+KIOKU_RELEASES = "https://github.com/krmanik/kioku/releases/latest"
 
 
 def apply() -> None:

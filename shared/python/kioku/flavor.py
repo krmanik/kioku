@@ -10,6 +10,3 @@ except ImportError:
     _flavor = None
 
 SCHEME: str = getattr(_flavor, "SCHEME", "kioku")
-RELEASES: str = getattr(
-    _flavor, "RELEASES", "https://github.com/krmanik/kioku/releases/latest"
-)

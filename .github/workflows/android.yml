@@ -2,15 +2,19 @@
 # GitHub release.
 #
 # - Push a tag like v0.2.0: release.yml runs this and attaches
-#   Kioku-Android-0.2.0-arm64.apk to the draft release of that tag.
+#   Kioku-Android-0.2.0-arm64.apk and Kioku-RWKV-Android-0.2.0-arm64.apk to
+#   the draft release of that tag.
 # - Push to main with changes in android/ or shared/: builds only, the result is
 #   a workflow artifact.
 # - Run it by hand (Actions → Android APK → Run workflow): builds and keeps the
 #   APK as a workflow artifact; give a tag to attach it to that
 #   release too (the release must exist).
-# - Kioku RWKV (shared/rwkv.env, a separate app): release-rwkv.yml, or by hand
-#   with the flavor "rwkv". Without a tag it only builds: a public workflow
-#   artifact would hand out the RWKV models, see release-rwkv.yml.
+#
+# Every run builds two separate apps, each in its own job: Kioku and Kioku RWKV
+# (shared/rwkv.env); by hand, one of them can be chosen. Kioku RWKV is attached
+# to releases only, never kept as a workflow artifact: it contains the RWKV
+# models, which have their own terms (aqt/rwkv_inference/WEIGHTS-NOTICE.md in
+# the fork).
 #
 # Signing: add these repository secrets to sign with your own key. Keep the same
 # key for every release, or Android refuses to update an installed Kioku.
@@ -33,19 +37,16 @@ on:
         required: false
         default: ""
       flavor:
-        description: "rwkv: build Kioku RWKV (shared/rwkv.env) instead"
+        description: "App to build: Kioku (regular), Kioku RWKV (rwkv) or both"
         type: choice
-        options: ["regular", "rwkv"]
-        default: "regular"
+        options: ["both", "regular", "rwkv"]
+        default: "both"
   # release.yml: builds for the draft release of a tag
   workflow_call:
     inputs:
       tag:
         type: string
         required: true
-      flavor:
-        type: string
-        default: ""
 
 permissions:
   contents: write
@@ -56,14 +57,22 @@ concurrency:
 
 jobs:
   apk:
+    name: ${{ matrix.flavor == 'rwkv' && 'Kioku RWKV' || 'Kioku' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
+    strategy:
+      # each app builds on its own: one failing doesn't stop the other
+      fail-fast: false
+      matrix:
+        # both, unless one was chosen by hand
+        flavor: ${{ fromJSON(inputs.flavor == 'regular' && '["regular"]' || inputs.flavor == 'rwkv' && '["rwkv"]' || '["regular","rwkv"]') }}
     env:
       NDK_VERSION: "28.2.13676358"
-      KIOKU_FLAVOR: ${{ inputs.flavor == 'rwkv' && 'rwkv' || '' }}
+      KIOKU_FLAVOR: ${{ matrix.flavor == 'rwkv' && 'rwkv' || '' }}
       # the APK's name: as tools/build.sh writes it, and as released
-      BUILT: ${{ inputs.flavor == 'rwkv' && 'Kioku-RWKV' || 'Kioku' }}
-      NAME: ${{ inputs.flavor == 'rwkv' && 'Kioku-RWKV-Android' || 'Kioku-Android' }}
+      BUILT: ${{ matrix.flavor == 'rwkv' && 'Kioku-RWKV' || 'Kioku' }}
+      NAME: ${{ matrix.flavor == 'rwkv' && 'Kioku-RWKV-Android' || 'Kioku-Android' }}
+      SUMS: ${{ matrix.flavor == 'rwkv' && 'SHA256SUMS-rwkv-android.txt' || 'SHA256SUMS-android.txt' }}
     defaults:
       run:
         working-directory: android
@@ -119,10 +128,10 @@ jobs:
             build/wheels/android
           key: android-programs-${{ hashFiles('shared/versions.env', 'shared/programs/*', 'shared/tools/build_programs.sh', 'shared/tools/build_wheels.sh') }}
 
-      # not for Kioku RWKV: built rarely, and its caches would push the regular
-      # app's out of the repository's 10 GB
+      # not for Kioku RWKV: its caches would push the regular app's out of the
+      # repository's 10 GB
       - name: Cache Rust builds
-        if: inputs.flavor != 'rwkv'
+        if: matrix.flavor != 'rwkv'
         uses: actions/cache@v4
         with:
           path: |
@@ -136,9 +145,7 @@ jobs:
         env:
           tag: ${{ inputs.tag }}
         run: |
-          # v0.2.0, or rwkv-v0.2.0 (release-rwkv.yml)
-          version="${tag#rwkv-}"
-          if [ -n "$tag" ]; then version="${version#v}"; else version="0.0.0-${GITHUB_SHA::7}"; fi
+          if [ -n "$tag" ]; then version="${tag#v}"; else version="0.0.0-${GITHUB_SHA::7}"; fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -165,14 +172,13 @@ jobs:
         env:
           KIOKU_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          # versionCode: must grow with every release. Kioku RWKV is built by two
-          # workflows with their own run numbers, so it counts hours instead.
-          build=$GITHUB_RUN_NUMBER
-          if [ "$KIOKU_FLAVOR" = rwkv ]; then build=$(( $(date +%s) / 3600 )); fi
-          KIOKU_BUILD=$build tools/build.sh
+          # versionCode: must grow with every release, or Android refuses the
+          # update. Hours since 1970: run numbers don't work, as release.yml's
+          # and this workflow's are counted apart.
+          KIOKU_BUILD=$(( $(date +%s) / 3600 )) tools/build.sh
           mkdir -p dist
           cp "build/$BUILT-$KIOKU_VERSION.apk" "dist/$NAME-$KIOKU_VERSION-arm64.apk"
-          (cd dist && sha256sum ./*.apk > SHA256SUMS-android.txt)
+          (cd dist && sha256sum ./*.apk > "$SUMS")
           ls -l dist
 
       - name: Build log
@@ -182,7 +188,7 @@ jobs:
           tail -100 deps/anki-rwkv/out-wheels.log 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4
-        if: inputs.flavor != 'rwkv'
+        if: matrix.flavor != 'rwkv'
         with:
           name: Kioku-Android-${{ steps.version.outputs.version }}
           path: android/dist/
@@ -193,4 +199,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
-        run: gh release upload "$TAG" dist/*.apk dist/SHA256SUMS-android.txt --clobber -R "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" dist/*.apk "dist/$SUMS" --clobber -R "$GITHUB_REPOSITORY"

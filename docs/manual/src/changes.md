@@ -4,6 +4,12 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
 ## Next release
 
+- New, experimental: **Kioku RWKV**, a separate app for Android, iPhone and
+  iPad with the FSRS-7, RWKV-Curve and RWKV-Instant schedulers of an
+  unofficial Anki fork
+  ([issue #26](https://github.com/krmanik/kioku/issues/26)). It installs
+  next to Kioku and keeps its own collection. Read
+  [Kioku RWKV](install/rwkv.md) before you sync it.
 - Termux: the app's icon has a small terminal in the corner, to tell it
   from the native Android app.
 - Browse and all other lists scroll with a finger as in other phone apps:

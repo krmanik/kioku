@@ -1596,8 +1596,7 @@ memory), iPhone 17 Pro Max simulator (iOS 27.1), dev builds; the regular app
 | GitHub Actions, flavor `rwkv`: signed APK, unsigned IPA | ✅ 125 MB, 110 MB |
 
 Not run: an Android phone, AnkiWeb, TestFlight (`KIOKU_FLAVOR=rwkv
-ios/tools/testflight.sh` needs an App ID of its own), a tag
-`rwkv-v*` (`release-rwkv.yml`).
+ios/tools/testflight.sh` needs an App ID of its own).
 
 ## Kioku RWKV, Android emulator (2026-12-13, issue #26)
 

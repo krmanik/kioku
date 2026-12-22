@@ -16,9 +16,8 @@ its own collection, add-ons and settings. For everyday use, take the
 
 ## Install
 
-Its builds are on
-[GitHub Releases](https://github.com/krmanik/kioku/releases?q=rwkv), marked
-**Pre-release**:
+It has the same version as Kioku and is in the same release on
+[GitHub Releases](https://github.com/krmanik/kioku/releases/latest):
 
 | File | For |
 | --- | --- |

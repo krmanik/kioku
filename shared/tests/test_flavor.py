@@ -25,8 +25,8 @@ def env(flavor: str) -> dict[str, str]:
     return dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
 
 
-def flavor_values(site: str | None) -> list[str]:
-    code = "from kioku import flavor; print(flavor.SCHEME); print(flavor.RELEASES)"
+def flavor_scheme(site: str | None) -> str:
+    code = "from kioku import flavor; print(flavor.SCHEME)"
     path = [os.path.join(SHARED, "python")] + ([site] if site else [])
     result = subprocess.run(
         [sys.executable, "-c", code],
@@ -35,16 +35,13 @@ def flavor_values(site: str | None) -> list[str]:
         text=True,
         check=True,
     )
-    return result.stdout.split()
+    return result.stdout.strip()
 
 
 def test_regular_app_has_no_flavor() -> None:
     values = env("")
     assert not {"KIOKU_APP_ID", "KIOKU_SCHEME", "ANKI_REPO", "ANKI_WHEELS"} & set(values)
-    assert flavor_values(None) == [
-        "kioku",
-        "https://github.com/krmanik/kioku/releases/latest",
-    ]
+    assert flavor_scheme(None) == "kioku"
 
 
 def test_rwkv_app_values_reach_python(tmp_path) -> None:  # type: ignore[no-untyped-def]
@@ -57,10 +54,7 @@ def test_rwkv_app_values_reach_python(tmp_path) -> None:  # type: ignore[no-unty
     subprocess.run(
         ["bash", "-euc", step[0]], env={**values, "SITE": str(tmp_path)}, check=True
     )
-    assert flavor_values(str(tmp_path)) == [values["KIOKU_SCHEME"], values["KIOKU_RELEASES_URL"]]
-    assert values["KIOKU_SCHEME"] == "kioku-rwkv"
-    # /releases/latest is the regular app's
-    assert "latest" not in values["KIOKU_RELEASES_URL"]
+    assert flavor_scheme(str(tmp_path)) == values["KIOKU_SCHEME"] == "kioku-rwkv"
 
 
 def test_both_apps_run_the_same_python_and_qt() -> None:

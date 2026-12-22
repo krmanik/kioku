@@ -2,15 +2,19 @@
 # GitHub release.
 #
 # - Push a tag like v0.2.0: release.yml runs this and attaches
-#   Kioku-iOS-0.2.0-unsigned.ipa to the draft release of that tag.
+#   Kioku-iOS-0.2.0-unsigned.ipa and Kioku-RWKV-iOS-0.2.0-unsigned.ipa to the
+#   draft release of that tag.
 # - Push to main with changes in ios/ or shared/: builds only, the result is
 #   a workflow artifact.
 # - Run it by hand (Actions → iOS IPA → Run workflow): builds and keeps the
 #   .ipa as a workflow artifact; give a tag to attach it to that
 #   release too (the release must exist).
-# - Kioku RWKV (shared/rwkv.env, a separate app): release-rwkv.yml, or by hand
-#   with the flavor "rwkv". Without a tag it only builds: a public workflow
-#   artifact would hand out the RWKV models, see release-rwkv.yml.
+#
+# Every run builds two separate apps, each in its own job: Kioku and Kioku RWKV
+# (shared/rwkv.env); by hand, one of them can be chosen. Kioku RWKV is attached
+# to releases only, never kept as a workflow artifact: it contains the RWKV
+# models, which have their own terms (aqt/rwkv_inference/WEIGHTS-NOTICE.md in
+# the fork).
 #
 # The .ipa is unsigned: install it with a tool that signs apps with your own
 # Apple ID (AltStore, Sideloadly, …). Releases also carry altstore.json, an
@@ -31,19 +35,16 @@ on:
         required: false
         default: ""
       flavor:
-        description: "rwkv: build Kioku RWKV (shared/rwkv.env) instead"
+        description: "App to build: Kioku (regular), Kioku RWKV (rwkv) or both"
         type: choice
-        options: ["regular", "rwkv"]
-        default: "regular"
+        options: ["both", "regular", "rwkv"]
+        default: "both"
   # release.yml: builds for the draft release of a tag
   workflow_call:
     inputs:
       tag:
         type: string
         required: true
-      flavor:
-        type: string
-        default: ""
 
 permissions:
   contents: write
@@ -54,13 +55,21 @@ concurrency:
 
 jobs:
   ipa:
+    name: ${{ matrix.flavor == 'rwkv' && 'Kioku RWKV' || 'Kioku' }}
     runs-on: macos-latest
     timeout-minutes: 180
+    strategy:
+      # each app builds on its own: one failing doesn't stop the other
+      fail-fast: false
+      matrix:
+        # both, unless one was chosen by hand
+        flavor: ${{ fromJSON(inputs.flavor == 'regular' && '["regular"]' || inputs.flavor == 'rwkv' && '["rwkv"]' || '["regular","rwkv"]') }}
     env:
-      KIOKU_FLAVOR: ${{ inputs.flavor == 'rwkv' && 'rwkv' || '' }}
+      KIOKU_FLAVOR: ${{ matrix.flavor == 'rwkv' && 'rwkv' || '' }}
       # the .ipa's name: as tools/build.sh writes it, and as released
-      BUILT: ${{ inputs.flavor == 'rwkv' && 'Kioku-RWKV' || 'Kioku' }}
-      NAME: ${{ inputs.flavor == 'rwkv' && 'Kioku-RWKV-iOS' || 'Kioku-iOS' }}
+      BUILT: ${{ matrix.flavor == 'rwkv' && 'Kioku-RWKV' || 'Kioku' }}
+      NAME: ${{ matrix.flavor == 'rwkv' && 'Kioku-RWKV-iOS' || 'Kioku-iOS' }}
+      SUMS: ${{ matrix.flavor == 'rwkv' && 'SHA256SUMS-rwkv-ios.txt' || 'SHA256SUMS-ios.txt' }}
     defaults:
       run:
         working-directory: ios
@@ -94,10 +103,10 @@ jobs:
             build/wheels/ios
           key: ios-programs-${{ hashFiles('shared/versions.env', 'shared/programs/*', 'shared/tools/build_programs.sh', 'shared/tools/build_wheels.sh') }}
 
-      # not for Kioku RWKV: built rarely, and its caches would push the regular
-      # app's out of the repository's 10 GB
+      # not for Kioku RWKV: its caches would push the regular app's out of the
+      # repository's 10 GB
       - name: Cache Rust builds
-        if: inputs.flavor != 'rwkv'
+        if: matrix.flavor != 'rwkv'
         uses: actions/cache@v4
         with:
           path: |
@@ -111,9 +120,7 @@ jobs:
         env:
           tag: ${{ inputs.tag }}
         run: |
-          # v0.2.0, or rwkv-v0.2.0 (release-rwkv.yml)
-          version="${tag#rwkv-}"
-          if [ -n "$tag" ]; then version="${version#v}"; else version="0.0.0-${GITHUB_SHA::7}"; fi
+          if [ -n "$tag" ]; then version="${tag#v}"; else version="0.0.0-${GITHUB_SHA::7}"; fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -126,7 +133,7 @@ jobs:
           mkdir -p dist
           cp "build/$BUILT-$KIOKU_VERSION-unsigned.ipa" \
              "dist/$NAME-$KIOKU_VERSION-unsigned.ipa"
-          (cd dist && shasum -a 256 ./*.ipa > SHA256SUMS-ios.txt)
+          (cd dist && shasum -a 256 ./*.ipa > "$SUMS")
           ls -l dist
 
       - name: Build log
@@ -135,9 +142,9 @@ jobs:
           tail -200 "build/xcode-dev${KIOKU_FLAVOR:+-$KIOKU_FLAVOR}.log" || true
           tail -100 deps/anki-rwkv/out-wheels.log 2>/dev/null || true
 
-      # its address is releases/latest, which Kioku RWKV's prereleases never are
+      # the regular app only: Kioku RWKV is experimental, installed by hand
       - name: AltStore source
-        if: steps.version.outputs.tag != '' && inputs.flavor != 'rwkv'
+        if: steps.version.outputs.tag != '' && matrix.flavor != 'rwkv'
         env:
           VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ steps.version.outputs.tag }}
@@ -152,7 +159,7 @@ jobs:
           cat dist/altstore.json
 
       - uses: actions/upload-artifact@v4
-        if: inputs.flavor != 'rwkv'
+        if: matrix.flavor != 'rwkv'
         with:
           name: Kioku-iOS-${{ steps.version.outputs.version }}
           path: ios/dist/
@@ -164,6 +171,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
         run: |
-          files=(dist/*.ipa dist/SHA256SUMS-ios.txt)
+          files=(dist/*.ipa "dist/$SUMS")
           if [ -f dist/altstore.json ]; then files+=(dist/altstore.json); fi
           gh release upload "$TAG" "${files[@]}" --clobber -R "$GITHUB_REPOSITORY"

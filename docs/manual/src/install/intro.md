@@ -7,6 +7,10 @@ Every release is on [GitHub Releases](https://github.com/krmanik/kioku/releases/
 | <img src="../images/icon-kioku.svg" width="40" alt="Blue card with a star"> | `Kioku-iOS-<version>-unsigned.ipa` | [iPhone and iPad](ios.md) |
 | <img src="../images/icon-kioku.svg" width="40" alt="Blue card with a star"> | `Kioku-Android-<version>-arm64.apk` | [Android, native](android.md) |
 | <img src="../images/icon-termux.svg" width="40" alt="Blue card with a star and a small terminal"> | `Kioku-Termux-<version>-arm64.apk` | [Android, Termux](termux.md) |
+| <img src="../images/icon-rwkv.svg" width="40" alt="Purple card with a network"> | `Kioku-RWKV-Android-<version>-arm64.apk`, `Kioku-RWKV-iOS-<version>-unsigned.ipa` | [Kioku RWKV](rwkv.md) (experimental) |
+
+Kioku RWKV is a separate app, to try the FSRS-7 and RWKV schedulers. If you
+aren't sure which file to take, it isn't this one.
 
 Without installing an app:
 
@@ -14,10 +18,6 @@ Without installing an app:
 | --- | --- |
 | [kioku.krmanik.workers.dev](https://kioku.krmanik.workers.dev) | [Web browser](web.md) (experimental) |
 | `ghcr.io/krmanik/kioku-desktop` | [Self-hosted server](self-hosted.md) (Docker) |
-
-To try the FSRS-7 and RWKV schedulers, there is a separate app,
-[Kioku RWKV](rwkv.md) (experimental). Its icon is purple, with a network:
-<img src="../images/icon-rwkv.svg" width="40" alt="Purple card with a network">
 
 Kioku isn't in the App Store or Google Play. On iPhone and iPad it's also on
 [TestFlight](ios.md#testflight) ([sign up](https://forms.gle/fw4YMTdGbgD8nqPe8)).

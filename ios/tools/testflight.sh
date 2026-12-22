@@ -13,7 +13,7 @@
 # The app (bundle id io.ankidesk.kioku) must exist in App Store Connect.
 # KIOKU_FLAVOR=rwkv: Kioku RWKV (shared/rwkv.env), an app of its own there
 # (io.ankidesk.kioku.rwkv); its archive goes to build/testflight-rwkv.
-# Env: KIOKU_VERSION (default: the latest v* tag, rwkv-v* for Kioku RWKV), KIOKU_BUILD (default: the
+# Env: KIOKU_VERSION (default: the latest v* tag), KIOKU_BUILD (default: the
 # number of commits; must grow with every upload of the same version)
 #
 # KIOKU_SIGN_PROFILE=<name of an App Store provisioning profile> signs by hand
@@ -39,9 +39,8 @@ APP_NAME=${KIOKU_APP_NAME:-Kioku}
 SUFFIX=${KIOKU_FLAVOR:+-$KIOKU_FLAVOR}
 SITE=$ROOT/build/site$SUFFIX
 DIST=$ROOT/build/xcode-dist$SUFFIX
-TAG_PREFIX=${KIOKU_FLAVOR:+$KIOKU_FLAVOR-}v
-TAG=$(git -C "$ROOT" describe --tags --abbrev=0 --match "$TAG_PREFIX*" 2>/dev/null || echo "$TAG_PREFIX$ANKI_PY_VERSION")
-VERSION=${KIOKU_VERSION:-${TAG#"$TAG_PREFIX"}}
+TAG=$(git -C "$ROOT" describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo "v$ANKI_PY_VERSION")
+VERSION=${KIOKU_VERSION:-${TAG#v}}
 BUILD_NUMBER=${KIOKU_BUILD:-$(git -C "$ROOT" rev-list --count HEAD)}
 QT=$ROOT/deps/qt/$QT_VERSION
 OUT=$ROOT/build/testflight$SUFFIX

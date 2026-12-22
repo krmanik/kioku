@@ -2,9 +2,12 @@
 #
 # Push a tag like v0.2.0: makes a draft release for it, builds the iOS,
 # Android and Termux variants (ios.yml, android.yml, termux.yml), which
-# attach their files to the draft, and publishes it only when all three
-# succeeded. A draft is hidden from users and from AltStore's
-# releases/latest source. Then the desktop image is built (desktop-docker.yml).
+# attach their files to the draft, and publishes it only when all of them
+# succeeded. Kioku RWKV, the separate app on the FSRS-7/RWKV fork of Anki
+# (shared/rwkv.env), is part of the same release with the same version: ios.yml
+# and android.yml build both apps, each in its own job. A draft is hidden from
+# users and from AltStore's releases/latest source. Then the desktop image is
+# built (desktop-docker.yml).
 #
 # If a build fails, the release stays a draft: fix it and "Re-run failed jobs"
 # here, or run that variant's workflow by hand with the tag and then this one
@@ -125,7 +128,8 @@ jobs:
           assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
           echo "$assets"
           for file in "Kioku-iOS-$VERSION-unsigned.ipa" altstore.json \
-                      "Kioku-Android-$VERSION-arm64.apk" "Kioku-Termux-$VERSION-arm64.apk"; do
+                      "Kioku-Android-$VERSION-arm64.apk" "Kioku-Termux-$VERSION-arm64.apk" \
+                      "Kioku-RWKV-iOS-$VERSION-unsigned.ipa" "Kioku-RWKV-Android-$VERSION-arm64.apk"; do
             grep -qxF "$file" <<< "$assets" || { echo "::error::$file is missing"; exit 1; }
           done
           if [ "$PRERELEASE" = true ]; then

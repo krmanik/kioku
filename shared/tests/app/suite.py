@@ -2442,8 +2442,7 @@ def t_rwkv():
         raise Skip("regular Anki has no RWKV") from None
     from kioku import flavor
 
-    check(flavor.SCHEME == "kioku-rwkv" and "rwkv" in flavor.RELEASES,
-          f"the regular app's links: {flavor.SCHEME}, {flavor.RELEASES}")
+    check(flavor.SCHEME == "kioku-rwkv", f"the regular app's links: {flavor.SCHEME}")
     # every size Deck Options offers has its models in the app
     missing = [name for size in RWKV_SIZE_MODELS.values() for name in size
                if models._embedded_rwkv_model_file(name) is None]
