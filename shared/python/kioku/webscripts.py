@@ -279,6 +279,27 @@ CUSTOM_ELEMENTS = r"""
 
 VIEWPORT_META ='<meta name="viewport" content="width=device-width, initial-scale=1">'
 
+# Anki's newer pages (a finished deck's Congratulations, Stats, Deck Options,
+# Import) are one static file that is light until its scripts have loaded and
+# read #night from the address: in dark mode they flashed light first (issue
+# #45). Set what those scripts set before the first paint.
+NIGHT_PAGE = r"""
+(function () {
+    if (location.hash !== "#night") return;
+    function set() {
+        var html = document.documentElement;
+        if (!html) return false;
+        html.classList.add("night-mode");
+        html.setAttribute("data-bs-theme", "dark");
+        return true;
+    }
+    if (!set()) {
+        var wait = new MutationObserver(function () { if (set()) wait.disconnect(); });
+        wait.observe(document, {childList: true});
+    }
+})();
+"""
+
 PHONE_CSS_ID = "kioku-phone"
 # add-on tables under the deck list (Anki Leaderboard: 7 columns that don't
 # wrap) widened the page, which then zoomed out to show them all: they scroll

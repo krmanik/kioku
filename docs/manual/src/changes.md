@@ -9,6 +9,9 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
   selects. Hold a row and drag to select several; hold and let go for its
   menu. Rows in Browse are taller, easier to tap. On iPhone, iPad and
   Android, in the web version and in the Termux app.
+- Dark mode: opening a finished deck, Statistics, Deck Options or Import no
+  longer flashes light first
+  ([issue #45](https://github.com/krmanik/kioku/issues/45)).
 - iPad, iPhone: fixed a crash when iOS cancelled a touch (for example
   with a system gesture) on a button that opens a dialog, and the dialog
   was then tapped.
