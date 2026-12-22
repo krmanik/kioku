@@ -61,9 +61,21 @@
       <a href="https://krmanik.github.io/kioku/install/web.html">Help</a> · or run it on <a href="https://krmanik.github.io/kioku/install/self-hosted.html">your own server</a> with Docker
     </td>
   </tr>
+  <tr>
+    <td align="center" width="130">
+      <a href="https://krmanik.github.io/kioku/install/rwkv.html"><img src="shared/icon/kioku-rwkv.svg" width="52" alt="Kioku RWKV: how to install"></a><br>
+      <b>Kioku RWKV</b>
+    </td>
+    <td width="1000">
+      A separate, experimental app with the FSRS-7 and RWKV schedulers<br>
+      <a href="https://github.com/krmanik/kioku/releases/download/v0.2.15/Kioku-RWKV-Android-0.2.15-arm64.apk"><img src="https://img.shields.io/badge/Android-APK-6D28D9?labelColor=333333&style=for-the-badge" alt="Download Kioku RWKV for Android"></a>
+      <a href="https://github.com/krmanik/kioku/releases/download/v0.2.15/Kioku-RWKV-iOS-0.2.15-unsigned.ipa"><img src="https://img.shields.io/badge/iPhone,_iPad-.ipa-6D28D9?labelColor=333333&style=for-the-badge" alt="Download Kioku RWKV for iPhone and iPad"></a><br>
+      <a href="https://krmanik.github.io/kioku/install/rwkv.html">Read this before you sync it</a>
+    </td>
+  </tr>
 </table>
 
-All of them have the same Anki inside and sync with each other:
+All but Kioku RWKV have the same Anki inside, and they sync with each other:
 [Which one is for me?](https://krmanik.github.io/kioku/variants.html) To update, install the new version
 over the old one: your data stays.
 
