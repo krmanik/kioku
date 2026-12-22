@@ -12,6 +12,11 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 - Dark mode: opening a finished deck, Statistics, Deck Options or Import no
   longer flashes light first
   ([issue #45](https://github.com/krmanik/kioku/issues/45)).
+- iPhone: the bar with arrows and a check mark above the keyboard no
+  longer takes space in the Add, Edit and other windows. While the
+  keyboard is open, a button at the top right closes it. Number pads
+  keep the bar
+  ([issue #46](https://github.com/krmanik/kioku/issues/46)).
 - iPad, iPhone: fixed a crash when Cancel or Done above a drop-down's list
   was tapped twice.
 - iPad, iPhone: fixed a crash when iOS cancelled a touch (for example

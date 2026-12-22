@@ -10,18 +10,21 @@ feedback). UIKit reports every keyboard to all observers."""
 from __future__ import annotations
 
 import logging
+from ctypes import c_bool
 from typing import Any, Callable
 
 from rubicon.objc import Block, ObjCClass, ObjCInstance, at
-from rubicon.objc.runtime import objc_id
+from rubicon.objc.runtime import objc_id, send_message
 
-from .webview import prop
+from .webview import _content_view, _views, prop
 
 logger = logging.getLogger(__name__)
 
 CHANGE = "UIKeyboardWillChangeFrameNotification"
 HIDE = "UIKeyboardWillHideNotification"
 END_FRAME = "UIKeyboardFrameEndUserInfoKey"
+# UIUserInterfaceIdiom
+IDIOM_PHONE = 0
 
 # (x, y, width, height) in screen points, None while hidden
 _frame: tuple[float, float, float, float] | None = None
@@ -58,6 +61,26 @@ def _note(notification: Any) -> None:
         update(name, end)
     except Exception:
         logger.exception("keyboard notification")
+
+
+def is_phone() -> bool:
+    device = prop(ObjCClass("UIDevice"), "currentDevice")
+    return prop(device, "userInterfaceIdiom") == IDIOM_PHONE
+
+
+def close() -> None:
+    """Close the keyboard: a page's field loses the focus, as with the check
+    mark in WebKit's bar; for Qt's own fields as the Done bar does."""
+    for view in list(_views.values()):
+        if view.typing_focus():
+            content = _content_view(view.webview)
+            send_message(content, "resignFirstResponder", restype=c_bool, argtypes=[])
+            return
+    from PyQt6.QtGui import QGuiApplication
+
+    im = QGuiApplication.inputMethod()
+    if im is not None:
+        im.hide()
 
 
 def watch(listener: Callable[[], None]) -> None:

@@ -582,6 +582,7 @@ class QWebEnginePage(QObject, _Lenient):
         self._web.on_console = self._on_console  # type: ignore[method-assign]
         self._web.on_selection = self._on_selection  # type: ignore[method-assign]
         self._web.on_tap = self._on_tap  # type: ignore[method-assign]
+        self._web.on_form_bar = self._on_form_bar  # type: ignore[method-assign]
         self._web.on_pdf_finished = self.pdfPrintingFinished.emit  # type: ignore[method-assign]
         self._web.on_channel_call = self._on_channel_call  # type: ignore[method-assign]
         self._web.on_navigation = self._on_navigation  # type: ignore[method-assign]
@@ -832,6 +833,13 @@ class QWebEnginePage(QObject, _Lenient):
             view = self._view
             at = QPoint(round(x * view.width()), round(y * view.height()))
             _tap = (view.mapToGlobal(at), _qt_cursor_pos())
+
+    def _on_form_bar(self) -> bool:
+        """iPhone: WebKit's bar above the keyboard (kioku_platform.formbar)
+        goes where the window's title bar can close the keyboard."""
+        from . import windows
+
+        return self._view is None or not windows.closes_keyboard(self._view.window())
 
     def _on_channel_call(
         self, obj: str, method: str, args: list, main_frame: bool = True

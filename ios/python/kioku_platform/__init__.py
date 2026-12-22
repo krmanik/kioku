@@ -30,6 +30,7 @@ __all__ = [
     "keep_running_in_background",
     "keep_running_in_background_status",
     "key_window",
+    "keyboard_closer",
     "keyboard_frame",
     "open_folder",
     "pick_files",
@@ -180,6 +181,14 @@ def keyboard_frame() -> tuple[float, float, float, float] | None:
     from .keyboard import frame
 
     return frame()
+
+
+def keyboard_closer() -> Any:
+    """A function that closes the on-screen keyboard, for a button in the
+    windows' title bar; None on iPad, whose keyboards have a key for it."""
+    from .keyboard import close, is_phone
+
+    return close if is_phone() else None
 
 
 def keep_awake() -> None:
