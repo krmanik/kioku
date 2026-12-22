@@ -1,7 +1,7 @@
 # Which variant?
 
 Kioku comes as three phone apps, plus two ways to use it from a browser.
-All run the same Anki release (26.09.3) and can sync with each other
+All run the same Anki release and can sync with each other
 through AnkiWeb or [the phone's sync server](features/sync-server.md).
 
 ## On a phone or tablet
@@ -9,7 +9,7 @@ through AnkiWeb or [the phone's sync server](features/sync-server.md).
 | | iPhone, iPad | Android, native | Android, Termux |
 | --- | --- | --- | --- |
 | **Needs** | iOS 17+ | Android 9+, arm64 | Android 7+, arm64, ~1 GB free, 3 GB+ RAM |
-| **Download size** | 39 MB | 48 MB | 235 MB |
+| **Download size** | 75 MB | 90 MB | 240 MB |
 | **Looks like** | a phone app: every window full screen | a phone app: every window full screen | a small Linux desktop with a dock |
 | **Web pages** (cards, editor, stats) | the system web view | Android System WebView | Qt WebEngine, as on a PC |
 | **Add-ons** | yes; programs they start must be among the bundled ones (FFmpeg, MeCab, Tesseract, eSpeak, ...) | yes; programs they start must be among the bundled ones (FFmpeg, MeCab, Tesseract, eSpeak, ...) | yes, as on Linux |

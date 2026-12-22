@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="shared/icon/kioku.svg" width="120" alt="Kioku icon">
+  <a href="https://krmanik.github.io/kioku/"><img src="shared/icon/kioku.svg" width="120" alt="Kioku icon"></a>
 </p>
 
 <h1 align="center">Kioku</h1>
@@ -11,30 +11,63 @@
 
 <p align="center">
   <a href="https://github.com/krmanik/kioku/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/krmanik/kioku?label=version"></a>
-  <img alt="Anki 26.09.3" src="https://img.shields.io/badge/Anki-26.09.3-2563EB">
-  <img alt="iOS 17+" src="https://img.shields.io/badge/iOS-17%2B-000000?logo=apple&logoColor=white">
-  <img alt="Android 7+" src="https://img.shields.io/badge/Android-7%2B-3DDC84?logo=android&logoColor=white">
-  <img alt="Docker" src="https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?logo=docker&logoColor=white">
-  <a href="https://github.com/krmanik/kioku/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/krmanik/kioku?style=flat"></a>
+  <a href="https://krmanik.github.io/kioku/changes.html"><img alt="Anki version" src="https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fkrmanik%2Fkioku%2Fmain%2Fshared%2Fversions.env&search=%5EANKI_PY_VERSION%3D(.%2B)%24&flags=m&replace=%241&label=Anki&color=2563EB"></a>
+  <a href="https://github.com/krmanik/kioku"><img alt="Stars" src="https://img.shields.io/github/stars/krmanik/kioku?style=flat"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/krmanik/kioku/releases/latest"><img alt="Download iOS" src="https://img.shields.io/github/v/release/krmanik/kioku?label=Download%20iOS&color=000000&labelColor=333333&style=for-the-badge&logo=apple&logoColor=white"></a>
-  <a href="https://forms.gle/fw4YMTdGbgD8nqPe8"><img alt="iOS TestFlight beta" src="https://img.shields.io/badge/TestFlight-join%20beta-0D96F6?labelColor=333333&style=for-the-badge&logo=apple&logoColor=white"></a><br>
-  <a href="https://github.com/krmanik/kioku/releases/latest"><img alt="Download Android (native)" src="https://img.shields.io/github/v/release/krmanik/kioku?label=Download%20Android&color=1E7F3C&labelColor=333333&style=for-the-badge&logo=android&logoColor=white"></a>
-  <a href="https://github.com/krmanik/kioku/releases/latest"><img alt="Download Android (Termux)" src="https://img.shields.io/github/v/release/krmanik/kioku?label=Download%20Termux&color=2563EB&labelColor=333333&style=for-the-badge&logo=gnubash&logoColor=white"></a><br>
-  <a href="https://kioku.krmanik.workers.dev"><img alt="Try in the browser (experimental)" src="https://img.shields.io/badge/Try-Web%20%C2%B7%20experimental-B45309?labelColor=333333&style=for-the-badge&logo=googlechrome&logoColor=white"></a>
-  <a href="https://krmanik.github.io/kioku/install/self-hosted.html"><img alt="Self-host with Docker" src="https://img.shields.io/badge/Self--host-Docker-2496ED?labelColor=333333&style=for-the-badge&logo=docker&logoColor=white"></a>
-</p>
-
-<p align="center">
-  <a href="https://krmanik.github.io/kioku/"><b>User manual</b></a> ·
-  <a href="https://github.com/krmanik/kioku/releases/latest">Releases</a> ·
+  <a href="#download"><b>Download</b></a> ·
+  <a href="https://krmanik.github.io/kioku/">User manual</a> ·
   <a href="docs/screenshots.md">Screenshots</a> ·
+  <a href="https://krmanik.github.io/kioku/changes.html">What's new</a> ·
   <a href="https://github.com/krmanik/kioku/issues">Issues</a>
 </p>
 
----
+## Download
+
+<!-- the links to a version's files are updated by .github/workflows/release.yml -->
+
+<table>
+  <tr>
+    <td align="center" width="130">
+      <a href="https://krmanik.github.io/kioku/install/android.html"><img src="docs/images/platform-android.svg" width="52" alt="Android: how to install"></a><br>
+      <b>Android</b>
+    </td>
+    <td width="1000">
+      Android 9 or newer<br>
+      <a href="https://github.com/krmanik/kioku/releases/download/v0.2.14/Kioku-Android-0.2.14-arm64.apk"><img src="https://img.shields.io/github/v/release/krmanik/kioku?label=Download&color=1E7F3C&labelColor=333333&style=for-the-badge" alt="Download Kioku for Android"></a><br>
+      <a href="https://krmanik.github.io/kioku/install/android.html">Help</a> · or <a href="https://github.com/krmanik/kioku/releases/download/v0.2.14/Kioku-Termux-0.2.14-arm64.apk">Termux</a>: Kioku in a small Linux desktop, for Android 7 or newer
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="130">
+      <a href="https://krmanik.github.io/kioku/install/ios.html"><img src="docs/images/platform-ios.svg" width="52" alt="iPhone, iPad: how to install"></a><br>
+      <b>iPhone, iPad</b>
+    </td>
+    <td width="1000">
+      iOS 17 or newer<br>
+      <a href="https://forms.gle/fw4YMTdGbgD8nqPe8"><img src="https://img.shields.io/badge/TestFlight-join%20beta-0D96F6?labelColor=333333&style=for-the-badge" alt="Get Kioku with TestFlight"></a><br>
+      <a href="https://krmanik.github.io/kioku/install/ios.html">Help</a> · or sideload it with <a href="https://krmanik.github.io/kioku/install/ios.html#altstore-recommended">AltStore</a> or the <a href="https://github.com/krmanik/kioku/releases/download/v0.2.14/Kioku-iOS-0.2.14-unsigned.ipa">.ipa file</a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="130">
+      <a href="https://krmanik.github.io/kioku/install/web.html"><img src="docs/images/platform-web.svg" width="52" alt="Browser: how to install"></a><br>
+      <b>Browser</b>
+    </td>
+    <td width="1000">
+      Nothing to install, experimental<br>
+      <a href="https://kioku.krmanik.workers.dev"><img src="https://img.shields.io/badge/Web-open%20Kioku-B45309?labelColor=333333&style=for-the-badge" alt="Open Kioku in the browser"></a><br>
+      <a href="https://krmanik.github.io/kioku/install/web.html">Help</a> · or run it on <a href="https://krmanik.github.io/kioku/install/self-hosted.html">your own server</a> with Docker
+    </td>
+  </tr>
+</table>
+
+All of them have the same Anki inside and sync with each other:
+[Which one is for me?](https://krmanik.github.io/kioku/variants.html) To update, install the new version
+over the old one: your data stays.
+
+## What is Kioku?
 
 AnkiDroid and AnkiMobile are great, but some things exist only in Anki
 desktop: add-ons, and the desktop's own card browser, editors and tools.
@@ -43,29 +76,15 @@ core) wherever you are: as an app on your phone, in a browser tab, or on
 your own server, used from any browser. (Kioku, 記憶, is Japanese for
 "memory".)
 
-## Pick a variant
-
-| | Needs | Feels like | Your collection | Install |
-| --- | --- | --- | --- | --- |
-| **iPhone, iPad** | iOS 17+ (39 MB) | a phone app | on the device | [TestFlight, AltStore or sideload](https://krmanik.github.io/kioku/install/ios.html) |
-| **Android, native** | Android 9+, arm64 (48 MB) | a phone app | on the device | [APK](https://krmanik.github.io/kioku/install/android.html) |
-| **Android, Termux** | Android 7+, arm64, ~1 GB free, 3 GB+ RAM (235 MB) | a small Linux desktop | on the device | [APK](https://krmanik.github.io/kioku/install/termux.html) |
-| **Web** *(experimental)* | a recent browser (~31 MB download) | Anki in a tab | in that browser | [open it](https://krmanik.github.io/kioku/install/web.html) |
-| **Your server** *(Docker)* | amd64 or arm64 server, any browser | Anki desktop, streamed | on your server | [compose file](https://krmanik.github.io/kioku/install/self-hosted.html) |
-
-All of them are the same Anki release and sync with each other through
-AnkiWeb or a sync server. Not sure? See
-[Which variant?](https://krmanik.github.io/kioku/variants.html)
-
-<h3 align="center">iPhone and iPad</h3>
+<h3 align="center"><a href="https://krmanik.github.io/kioku/install/ios.html"><img src="docs/images/platform-ios.svg" width="28" align="top" alt=""></a> iPhone and iPad</h3>
 <p align="center">
   <img src="docs/images/strip-ios.png" alt="iPhone: deck list, reviewing a Chinese card, reviewing a NeetCode card and Browse">
 </p>
-<h3 align="center">Android, native</h3>
+<h3 align="center"><a href="https://krmanik.github.io/kioku/install/android.html"><img src="docs/images/platform-android.svg" width="28" align="top" alt=""></a> Android, native</h3>
 <p align="center">
   <img src="docs/images/strip-android.png" alt="Native Android: deck list, reviewing a Chinese card, Browse and Statistics">
 </p>
-<h3 align="center">Android, Termux</h3>
+<h3 align="center"><a href="https://krmanik.github.io/kioku/install/termux.html"><img src="shared/icon/kioku-termux.svg" width="28" align="top" alt=""></a> Android, Termux</h3>
 <p align="center">
   <img src="docs/images/strip-termux.png" alt="Termux variant: the Kioku desktop, the deck list, reviewing a card and the Software page">
 </p>
@@ -74,8 +93,8 @@ More, including the web and server variants: [screenshots](docs/screenshots.md).
 
 ## Features
 
-- **Anki desktop, unmodified**: Anki 26.09.3's own Python code and Rust
-  core, with a thin layer that fits it to a phone.
+- **Anki desktop, unmodified**: Anki's own Python code and Rust core, with a
+  thin layer that fits it to a phone.
 - **Desktop add-ons** from AnkiWeb, installed inside the app.
 - **Made for touch**: big type, drag to scroll, the keyboard opens on text
   fields, windows fit the phone in portrait and landscape.

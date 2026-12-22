@@ -141,6 +141,28 @@ jobs:
             ${previous:+--previous "$previous"} > notes.md
           gh release edit "$TAG" --draft=false --latest --notes-file notes.md
 
+  # the README's download buttons link to this version's files
+  readme:
+    needs: [draft, publish]
+    if: needs.draft.outputs.prerelease == 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Download links
+        env:
+          VERSION: ${{ needs.draft.outputs.version }}
+        run: |
+          sed -i -E "s#(/releases/download/)v[0-9.]+(/Kioku-[A-Za-z-]+-)[0-9.]+(-arm64\.apk|-unsigned\.ipa)#\1v$VERSION\2$VERSION\3#g" README.md
+          grep -o '[^/(]*-\(arm64\.apk\|unsigned\.ipa\)' README.md
+          git diff --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "README: download links of $VERSION"
+          git push origin main
+
   # a release published with the workflow's token starts no other workflow
   desktop:
     needs: [draft, publish]

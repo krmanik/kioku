@@ -27,7 +27,7 @@ It isn't, and there's no plan for the App Store. Install it from
 [TestFlight](install/ios.md#testflight) build is available: [sign up](https://forms.gle/fw4YMTdGbgD8nqPe8).
 
 **Which Anki version is inside?**
-Help › About shows it. Kioku 0.2.3 and later have Anki 26.09.3.
+Help › About shows it. Kioku 0.2.14 and later have Anki 26.11.
 
 **Can I use it on a computer?**
 Yes, in a browser: the [web version](install/web.md) runs in the tab
