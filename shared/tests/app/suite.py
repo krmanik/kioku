@@ -991,6 +991,90 @@ def t_bar_heights():
     return f"a {stale}px bar ignored, bar stays {before}px, window {window}px"
 
 
+def t_bar_sizes():
+    """Issue #26: a bar measured before its page had its width (the top bar,
+    201 px instead of 64) or its card (Kioku RWKV's review bar, 25 px instead
+    of 91) kept that height: a blank area above the card, the answer buttons
+    off the screen. On a screen narrower than 400 points Easy was cut off."""
+    page = ("(function () { var b = document.body, min = b.style.minHeight;"
+            " b.style.minHeight = '0px'; var h = document.documentElement.offsetHeight;"
+            " b.style.minHeight = min;"
+            " return JSON.stringify([h, document.documentElement.clientWidth,"
+            " [].map.call(document.querySelectorAll('#middle button'), function (x) {"
+            " var r = x.getBoundingClientRect(); return [r.left, r.right, r.bottom]; })]); })()")
+    top, bottom = mw.toolbarWeb, mw.bottomWeb
+
+    def fits(web, what, spare=0):
+        """Wait for the bar to be as tall as its page's contents."""
+        height = need = width = buttons = None
+        for _ in range(30):
+            need, width, buttons = json.loads((yield Js(web, page)))
+            height = web.height()
+            if need <= height <= need + spare:
+                break
+            yield 0.2
+        check(need <= height <= need + spare, f"{what}: bar {height}px, its page needs {need}px")
+        for left, right, low in buttons:
+            check(left >= 0 and right <= width and low <= height,
+                  f"{what}: button {left:.0f}-{right:.0f}, bottom {low:.0f} in a {width}x{height} bar")
+        return height
+
+    mw.moveToState("deckBrowser")
+    yield Until(lambda: mw.state == "deckBrowser", 10, "deck list")
+    # as the app started
+    normal = yield from fits(top, "top bar")
+    yield from fits(bottom, "deck list's bar")
+
+    # measured while the page has no width
+    early = 0
+    try:
+        top.eval("document.documentElement.style.width = '0px'")
+        top.adjustHeightToFit()
+        yield Until(lambda: top.height() > normal, 10, "the top bar measured at no width")
+        early = top.height()
+    finally:
+        top.eval("document.documentElement.style.width = ''")
+    again = yield from fits(top, "top bar once it has its width")
+    check(again == normal, f"top bar {normal} -> {again}")
+
+    sub = col().decks.id(f"{DECK}::Bars")
+    note = col().new_note(col().models.by_name("Basic"))
+    note["Front"], note["Back"] = "kioku bars", "kioku bars answer"
+    note.tags = [TAG]
+    col().add_note(note, sub)
+    try:
+        close_extra_windows()
+        col().decks.select(sub)
+        mw.moveToState("review")
+        yield Until(question_ready, 15, "question shown")
+        question = yield from fits(bottom, "Show Answer")
+        # measured before the card is there
+        bottom.eval("var kiokuKeep = document.getElementById('middle').innerHTML;"
+                    "document.getElementById('middle').innerHTML = '';")
+        bottom.adjustHeightToFit()
+        narrow = mw.width() < 583  # wider, Edit and More are always there
+        if narrow:
+            yield Until(lambda: bottom.height() < question, 10, "the empty bar measured")
+        empty = bottom.height()
+        # the next card's bar, whose page starts empty
+        mw.reviewer._initWeb()
+        mw.reviewer._showQuestion()
+        yield from fits(bottom, "Show Answer after an empty bar")
+        yield Until(question_ready, 15, "question shown again")
+        mw.reviewer._showAnswer()
+        yield Until(answer_ready, 10, "answer shown")
+        # a few px shorter than Show Answer's, which the bar keeps
+        yield from fits(bottom, "answer buttons", spare=8)
+        buttons = json.loads((yield Js(bottom, page)))[2]
+        check(len([b for b in buttons if b[1] > b[0]]) == 4, f"answer buttons: {buttons}")
+    finally:
+        mw.moveToState("deckBrowser")
+        col().remove_notes([note.id])
+        col().decks.remove([sub])
+    return (f"top bar {normal}px (at no width {early}), review bar {question}px (empty {empty}),"
+            f" 4 answer buttons inside {mw.width()} points")
+
+
 def t_review_edit():
     """Issue #41: with the answer shown, every change in the Edit window
     redrew the card behind it and played its audio again. The card is now
@@ -1488,6 +1572,12 @@ def t_page_zoom():
         ratio = zoomed[0] / before[0]
         check(ratio > 1.2, f"Zoom In x3 (130%) made the text {ratio:.2f}x as tall")
         check(zoomed[1] <= 1, f"zoomed page is {zoomed[1]} px wider than the window")
+        # Android laid zoomed pages out 980px wide, most of it off the screen
+        # (issue #26): compare with the view, not with the page's own window
+        layout = yield Js(mw.web, "document.documentElement.clientWidth"
+                                  " * (window.visualViewport ? visualViewport.scale : 1)")
+        check(abs(layout - mw.web.width()) <= 3,
+              f"zoomed page is laid out for {layout:.0f} points, its view has {mw.web.width()}")
         # TestFlight (iPhone, 0.2.9 zoomed): Review Heatmap's chart and its
         # buttons ran off the right side. A chart like it: a 636px SVG in an
         # inline-block with a button floated right (kioku.webscripts fitCharts)
@@ -2571,6 +2661,7 @@ TESTS = [
     ("review-edit", t_review_edit),
     ("rwkv", t_rwkv),
     ("bar-heights", t_bar_heights),
+    ("bar-sizes", t_bar_sizes),
     ("card-keys", t_card_keys),
     ("review-keys", t_review_keys),
     ("gamepad", t_gamepad),

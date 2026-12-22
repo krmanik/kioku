@@ -2,6 +2,19 @@
 
 All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
+## Next release
+
+- Kioku RWKV: Show Answer and the answer buttons were cut off at the bottom
+  of the review screen, with only their times or the card counts showing
+  ([issue #26](https://github.com/krmanik/kioku/issues/26)).
+- Android, iPhone, iPad: there is no longer a blank area below the top bar
+  after some starts. The bars follow their contents, also after a rotation.
+- Small phones: the four answer buttons fit the screen; Easy ran off its
+  right edge.
+- Android: with **User interface size** (Preferences) or zoom (View) at
+  anything but 100%, pages were laid out for a desktop's width and ran off
+  the screen. They fit it now.
+
 ## 0.2.15
 
 - New, experimental: **Kioku RWKV**, a separate app for Android, iPhone and

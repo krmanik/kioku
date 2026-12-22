@@ -64,9 +64,11 @@ removes it at the end:
 | editor-caret | Add window: a field that gets the focus back without a tap (after the next field had it) keeps its caret, and a backward selection |
 | editor-keyboard-button | iPhone, Add window: no bar above the keyboard, Return makes a new line, the title bar's button closes the keyboard and keeps the text; a number field keeps the bar |
 | deck-list | the deck list shows the deck |
-| page-zoom | View › Zoom In three times (130%) makes the deck list's text 1.2x+ as tall on screen (CSS px × pinch scale × device pixels) with no sideways scroll; Reset Zoom restores it |
+| page-zoom | View › Zoom In three times (130%) makes the deck list's text 1.2x+ as tall on screen (CSS px × pinch scale × device pixels) with no sideways scroll, laid out for the view's width; Reset Zoom restores it |
 | bottom-buttons | on a touch screen the deck list's bottom bar buttons are at least 44px tall with 14px+ text, and the bar shows them whole |
 | browse | search, row count, the editor page shows the selected note, Add over Browse is the active window |
+| bar-heights | a bar measured taller than half the screen keeps its height |
+| bar-sizes | the top bar and the deck list's bar are as tall as their pages need, as the app started; so again after the top bar was measured at no width, and after the review bar was measured before its card came; Show Answer and the four answer buttons are whole and inside the bar |
 | rwkv | Kioku RWKV only: every model Deck Options offers is in the app; in a preset of its own, 8 cards answered, the RWKV state built from the review history, a recall prediction for a card (Card Info's), 3 cards reviewed with RWKV-Instant choosing them |
 | study, review, undo | overview, the picture card's question with its picture drawn, the answer, Good (review logged, next card), undo |
 | gamepad | the default controls through kioku.gamepad into Anki's shortcuts: Down highlights the test deck, A opens it, A studies, B on the question does nothing, A shows the answer, B answers Again (review logged), L1 undoes it, View and B go back |
@@ -1663,3 +1665,30 @@ simulator (iOS 27.1), iPhone 15 Pro Max, Android 13 emulator (2 GB).
 | Host tests | ✅ 441 passed, twice. Once Python crashed at exit after all had passed: tests left their windows to PyQt's clean-up; they delete them now |
 | Termux app with a runtime of today's packages (OpenSSL 4 next to 3): start, HTTPS from Python, x11vnc, Xvfb | ✅ Anki starts; `ankiweb.net` answers with a verified certificate |
 | Termux on-device tests (`termux/tools/test_on_device.sh`) | ❌ 2 of 30 failed in 2 of 3 runs, "The remote screen (Xvfb) didn't start" (fixed, see [fixes](fixes.md)); after the fix ✅ 31 passed, 3 runs of 3 |
+
+## Bars and zoomed pages, both apps (2026-12-23, issue #26)
+
+Dev builds with `kioku/barsize.py`. Kioku RWKV: Android 17 emulator; regular
+Kioku: Android 13 emulator, both set to 1080x2376 at 480 dpi (360 points
+wide, as the report's phone). iPhone 17 Pro Max simulator (iOS 27.1), the
+changed Python files copied into installed dev builds.
+
+| Test | Result |
+| --- | --- |
+| Kioku RWKV, first launch, before / after | top bar 201 px / 64 px, as its page needs |
+| Kioku RWKV, review, before / after | bottom bar 25 px, answer buttons off the screen / 91 px for Show Answer and the answer buttons |
+| Regular Kioku, normal start, before / after | top bar 153 px, its page needs 35 / 35 px in 3 starts of 3 |
+| Four answer buttons on 360 points, both apps, before / after | Easy ends at 391 / inside the screen |
+| User interface size 130%, Android, before / after | pages 980 px wide, Edit shown and the answer buttons off the screen / 277 px, all shown; follows a rotation |
+| `bar-sizes` with the old code | ❌ on Android (both apps) and iOS (210 px, needs 36), as it should |
+| `page-zoom` with the old code, now compared with the view | ❌ on Android (1274 points in a 360 point view); ✅ on iOS, which never had it |
+| Kioku RWKV, Android 17: full in-app suite + crash sweep | 70 passed, 9 skipped, 22/22 windows; `bottom-buttons` failed (no answer from the web view) right after two builds, then passed in 5 runs of 5 |
+| Regular Kioku, Android 13: the same | ✅ 70 passed, 10 skipped |
+| iPhone simulator: the same | ✅ Kioku RWKV 72 passed, 8 skipped; regular Kioku 71 passed, 9 skipped |
+| Host tests | ✅ 454 passed; against the fork 453 passed, 1 skipped |
+
+These bugs were in 0.2.15 although every suite had passed: the tests compared
+a bar only with half the screen's height, and a zoomed page only with its own
+window.
+
+Not run: an Android phone, an iPad, the web version.

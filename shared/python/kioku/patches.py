@@ -66,6 +66,7 @@ def apply() -> None:
     _patch_profile_saving()
     _patch_ui_scale()
     _patch_bar_heights()
+    _patch_bar_sizes()
     _patch_review_menu()
     _patch_browser_columns()
     _patch_full_screen()
@@ -568,6 +569,12 @@ def _patch_full_screen() -> None:
     from . import fullscreen
 
     fullscreen.apply()
+
+
+def _patch_bar_sizes() -> None:
+    from . import barsize
+
+    barsize.apply()
 
 
 def _patch_screen_edges() -> None:

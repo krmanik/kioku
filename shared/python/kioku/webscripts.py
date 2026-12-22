@@ -406,6 +406,14 @@ PHONE_CSS = "".join(_rule(r) for r in (
     "  .tippy-popper .tippy-tooltip { min-width: 0 !important; max-width: calc(100vw - 16px) !important; }",
     "  .tippy-popper img { max-width: 100%; height: auto; }",
     "}",
+    # the four answer buttons are 82px wide with 9px margins, 400px together:
+    # on a narrower phone Easy ran off the screen (issue #26). They share the
+    # width there, with smaller margins and, below 352px, narrower buttons
+    "@media (max-width: 399px) {",
+    "  [data-ease] { box-sizing: border-box; min-width: min(82px, calc(25vw - 6px));"
+    " padding-left: 4px; padding-right: 4px;"
+    " margin-left: max(3px, calc(12.5vw - 41px)); margin-right: max(3px, calc(12.5vw - 41px)); }",
+    "}",
     # a tap leaves :hover on the tapped element until the next tap elsewhere,
     # so the top bar's Decks/Add/Browse/Stats kept their hover border
     "@media (hover: none) {",
@@ -572,6 +580,9 @@ AT_DOCUMENT_END = 1
 # would keep the full width (the page then scrolls sideways), so it is
 # dropped while zoomed; any minimum/maximum scale is scaled along, so pinch
 # zooming keeps working. The page's own viewport comes back at 100%.
+# Android's WebView takes a viewport with a scale but no width for a desktop
+# page, 980px wide (Chromium's AdjustForAndroidWebViewQuirks), so it gets the
+# view's width in zoomed pixels, again when the view is resized (issue #26).
 # window.__kiokuZoom tells page scripts the base scale (kioku.fullscreen).
 ZOOM_JS = """(function (z) {
     window.__kiokuZoom = z;
@@ -589,6 +600,7 @@ ZOOM_JS = """(function (z) {
         m.setAttribute("data-kioku-viewport", own);
     }
     if (z === 1) {
+        window.__kiokuFitZoom = null;
         if (own) m.content = own; else m.remove();
         return;
     }
@@ -602,7 +614,18 @@ ZOOM_JS = """(function (z) {
         }
         parts.push(key + "=" + value);
     });
-    m.content = parts.join(", ");
+    function fit() {
+        var width = window.kiokuAndroid ? Math.round(window.outerWidth / z) : 0;
+        var content = (width ? ["width=" + width] : []).concat(parts).join(", ");
+        if (m.content !== content) m.content = content;
+    }
+    if (window.__kiokuFitZoom === undefined) {
+        window.addEventListener("resize", function () {
+            if (window.__kiokuFitZoom) window.__kiokuFitZoom();
+        });
+    }
+    window.__kiokuFitZoom = fit;
+    fit();
 })(%s);"""
 
 
