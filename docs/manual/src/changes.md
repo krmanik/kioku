@@ -2,7 +2,7 @@
 
 All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
-## Next release
+## 0.2.15
 
 - New, experimental: **Kioku RWKV**, a separate app for Android, iPhone and
   iPad with the FSRS-7, RWKV-Curve and RWKV-Instant schedulers of an
