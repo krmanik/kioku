@@ -13,9 +13,12 @@
 # for KIOKU_BUILD). Without targets: host, android when adb sees a device,
 # ios-sim when Kioku is installed on a simulator, ios when an iPhone is
 # connected. Reports: build/test-reports/. Exit status 1 when anything failed.
+# KIOKU_FLAVOR=rwkv: Kioku RWKV (shared/rwkv.env) on the devices.
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"
+source shared/versions.env
+APP_ID=${KIOKU_APP_ID:-io.ankidesk.kioku}
 ADB=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Library/Android/sdk}}/platform-tools/adb
 EXTRA=${KIOKU_APPTEST_ARGS:-}
 
@@ -25,7 +28,7 @@ if [ ${#targets[@]} -eq 0 ]; then
     "$ADB" get-state > /dev/null 2>&1 && targets+=(android)
     if command -v xcrun > /dev/null; then
         sim=$(xcrun simctl list devices booted | grep -oE '[0-9A-F-]{36}' | head -1)
-        if [ -n "$sim" ] && xcrun simctl get_app_container "$sim" io.ankidesk.kioku > /dev/null 2>&1; then
+        if [ -n "$sim" ] && xcrun simctl get_app_container "$sim" "$APP_ID" > /dev/null 2>&1; then
             targets+=(ios-sim)
         fi
         xcrun devicectl list devices 2>/dev/null | grep -q 'connected' && targets+=(ios)

@@ -2363,6 +2363,100 @@ def t_https():
     return f"ankiweb.net answered {box['value']} (certificate verified)"
 
 
+def t_rwkv():
+    """Kioku RWKV (issue #26): the fork's schedulers work in this app. A deck
+    with its own preset, new cards answered for real, the RWKV state built
+    from the review history by the bundled model, a prediction for a card, and
+    a review with RWKV-Instant choosing the cards."""
+    try:
+        from aqt import rwkv_scheduler
+        from aqt.rwkv import models, runtime_state
+        from aqt.rwkv_model import RWKV_SIZE_MODELS
+    except ImportError:
+        raise Skip("regular Anki has no RWKV") from None
+    from kioku import flavor
+
+    check(flavor.SCHEME == "kioku-rwkv" and "rwkv" in flavor.RELEASES,
+          f"the regular app's links: {flavor.SCHEME}, {flavor.RELEASES}")
+    # every size Deck Options offers has its models in the app
+    missing = [name for size in RWKV_SIZE_MODELS.values() for name in size
+               if models._embedded_rwkv_model_file(name) is None]
+    check(not missing, f"models not in the app: {missing}")
+
+    # its own preset: the profile's presets stay as they are. It isn't removed
+    # afterwards, only turned off, and used again by the next run: removing a
+    # preset makes the next sync a full one.
+    decks = col().decks
+    sub = decks.id(f"{DECK}::RWKV")
+    preset = (next((c for c in decks.all_config() if c["name"] == "Kioku Test RWKV"), None)
+              or decks.add_config("Kioku Test RWKV"))
+    preset["rwkvReviewEnabled"] = True  # RWKV-Curve
+    preset["rwkvReviewInstantOrderEnabled"] = True  # RWKV-Instant
+    preset["new"]["perDay"] = 100
+    decks.update_config(preset)
+    decks.set_config_id_for_deck_dict(decks.get(sub), preset["id"])
+    preset = decks.config_dict_for_deck_id(sub)
+    check(preset["rwkvReviewEnabled"] and preset["rwkvReviewInstantOrderEnabled"],
+          "the preset didn't keep RWKV on")
+    done: list = []
+    try:
+        for i in range(12):
+            note = col().new_note(col().models.by_name("Basic"))
+            note["Front"], note["Back"] = f"kioku rwkv {i}", f"answer {i}"
+            note.tags = [TAG]
+            col().add_note(note, sub)
+        decks.select(sub)
+        answered = []
+        for i in range(8):
+            card = col().sched.getCard()
+            check(card is not None, f"no card to answer after {i}")
+            card.start_timer()
+            col().sched.answerCard(card, 3 if i % 4 else 1)
+            answered.append(card.id)
+        started = time.monotonic()
+        rwkv_scheduler.build_rwkv_state_cache_with_progress(
+            mw, force_rebuild=True, on_done=done.append)
+        yield Until(lambda: bool(done), 120, "the RWKV state")
+        built = time.monotonic() - started
+        check(done[0], "the RWKV state could not be built")
+        check(rwkv_scheduler._rwkv_resident_state_ready(mw), "the RWKV state isn't loaded")
+        backend = runtime_state._reviewer_backend
+        yield Until(lambda: not mw.progress.busy(), 20, "the progress window closed")
+
+        info = rwkv_scheduler.rwkv_card_info(
+            reviewer=mw.reviewer, card=col().get_card(answered[1]),
+            fallback_source="FSRS", wait_for_backend=True)
+        rows = dict(info.rows)
+        recall = rows.get("RWKV computed R", "")
+        check(rows.get("Retrievability source") == "RWKV" and recall.endswith("%"),
+              f"no RWKV prediction: {rows}")
+
+        mw.moveToState("review")
+        for n in range(3):
+            yield Until(question_ready, 20, f"question {n + 1}")
+            card = mw.reviewer.card
+            check(card.did == sub, f"a card of another deck: {card.did}")
+            before = revlog_count(card.id)
+            mw.reviewer._showAnswer()
+            yield Until(answer_ready, 20, f"answer {n + 1}")
+            mw.reviewer._answerCard(3)
+            yield Until(lambda: revlog_count(card.id) == before + 1, 20, f"card {n + 1} answered")
+        check(runtime_state._reviewer_backend is backend and
+              rwkv_scheduler._rwkv_resident_state_ready(mw),
+              "answering lost the RWKV state")
+        return (f"{backend.model_name}"
+                f"{' + ' + backend.instant_model_name if backend.instant_model_name else ''}, "
+                f"state built in {built:.1f} s, recall {recall}")
+    finally:
+        mw.moveToState("deckBrowser")
+        preset["rwkvReviewEnabled"] = preset["rwkvReviewInstantOrderEnabled"] = False
+        decks.update_config(preset)
+        decks.select(deck_id())
+
+
+t_rwkv.timeout = 240  # type: ignore[attr-defined]
+
+
 def t_cleanup():
     close_extra_windows()
     mw.moveToState("deckBrowser")
@@ -2403,6 +2497,7 @@ TESTS = [
     ("undo", t_undo),
     ("review-focus", t_review_focus),
     ("review-edit", t_review_edit),
+    ("rwkv", t_rwkv),
     ("bar-heights", t_bar_heights),
     ("card-keys", t_card_keys),
     ("review-keys", t_review_keys),
