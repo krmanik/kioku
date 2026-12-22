@@ -17,6 +17,9 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 - iPad, iPhone: fixed a crash when iOS cancelled a touch (for example
   with a system gesture) on a button that opens a dialog, and the dialog
   was then tapped.
+- iPad, iPhone: AnkiConnect answers again after Kioku was in the
+  background. It could stop until Kioku was restarted, and used the battery
+  meanwhile.
 - iPad: the filtered deck options no longer lose their buttons (Build,
   Cancel, Help) in landscape after one of the fields had the keyboard.
   Windows no longer grow past the bottom of the screen when the keyboard

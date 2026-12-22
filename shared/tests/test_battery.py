@@ -5,6 +5,7 @@ signal timer is stopped (kioku.patches)."""
 from __future__ import annotations
 
 import os
+import select
 import socket
 import sys
 import time
@@ -44,14 +45,28 @@ class Server:
         self.sock.listen(5)
         self.listens += 1
 
+    def close(self) -> None:
+        if self.sock is not None:
+            self.sock.close()
+            self.sock = None
+        for client in self.clients:
+            client.close()
+        self.clients = []
+
     def advance(self) -> None:
+        if self.sock is not None:
+            self.acceptClients()
+            self.advanceClients()
+
+    def acceptClients(self) -> None:
+        if not select.select([self.sock], [], [], 0)[0]:
+            return
         assert self.sock is not None
-        try:
-            client = self.sock.accept()[0]
-            client.setblocking(False)
-            self.clients.append(client)
-        except BlockingIOError:
-            pass
+        client = self.sock.accept()[0]
+        client.setblocking(False)
+        self.clients.append(client)
+
+    def advanceClients(self) -> None:
         still = []
         for client in self.clients:
             try:
@@ -119,6 +134,80 @@ def test_ankiconnect_polls_only_with_clients(monkeypatch) -> None:  # type: igno
     assert ask(ac.server.sock.getsockname()[1]) == b"pong"
     process(0.2)
     assert not ac.timer.isActive()
+
+
+class DeadSocket:
+    """A listening socket iOS reclaimed: always readable, nothing to accept."""
+
+    def __init__(self, sock: socket.socket) -> None:
+        self.sock = sock
+        self.accepts = 0
+        self.waiting = socket.create_connection(sock.getsockname())
+
+    def fileno(self) -> int:
+        return self.sock.fileno()
+
+    def accept(self) -> None:
+        self.accepts += 1
+        raise BlockingIOError(35, "Resource temporarily unavailable")
+
+    def close(self) -> None:
+        self.waiting.close()
+        self.sock.close()
+
+
+def test_ankiconnect_listens_again_when_its_socket_died(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    errors: list[object] = []
+    monkeypatch.setattr(sys, "excepthook", lambda *args: errors.append(args[1]))
+    monkeypatch.setattr(ankiconnect, "RETRY_MS", 100)
+    ac = AnkiConnect()
+    ac.startWebServer()
+    # the first attempt to listen again fails too: tried once more
+    listen = ac.server.listen
+    fail = [True]
+
+    def flaky() -> None:
+        listen()
+        if fail:
+            fail.pop()
+            raise OSError(48, "Address already in use")
+
+    ac.server.listen = flaky  # type: ignore[method-assign]
+    monkeypatch.setitem(sys.modules, ankiconnect.MODULE, types.SimpleNamespace(ac=ac))
+    ankiconnect._attach()
+    assert ac.server.sock is not None
+    dead = DeadSocket(ac.server.sock)
+    ac.server.sock = dead  # type: ignore[assignment]
+    process(0.8)
+    assert errors == []
+    assert dead.accepts == 2
+    assert not fail and ac.server.listens == 3
+    assert ac.server.sock is not dead
+    assert ask(ac.server.sock.getsockname()[1]) == b"pong"
+    process(0.2)
+    assert not ac.timer.isActive()
+
+
+def test_one_failed_accept_keeps_the_socket(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    ac = AnkiConnect()
+    ac.startWebServer()
+    monkeypatch.setitem(sys.modules, ankiconnect.MODULE, types.SimpleNamespace(ac=ac))
+    accept = ac.server.acceptClients
+    fail = [True]
+
+    def once() -> None:
+        if fail:
+            fail.pop()
+            raise ConnectionAbortedError(53, "Software caused connection abort")
+        accept()
+
+    ac.server.acceptClients = once  # type: ignore[method-assign]
+    ankiconnect._attach()
+    sock = ac.server.sock
+    assert sock is not None
+    assert ask(sock.getsockname()[1]) == b"pong"
+    assert ac.server.sock is sock
+    assert ac.server.listens == 1
 
 
 def test_unknown_ankiconnect_left_alone(monkeypatch) -> None:  # type: ignore[no-untyped-def]

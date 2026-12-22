@@ -1581,6 +1581,12 @@ UIKit view.
 | Host tests (`shared/tests/run.sh`) | ✅ 413 passed |
 | Android 13 emulator, Browse with 120 cards, real touches (`input swipe`): slow drag, flick (goes on after the finger lifts), tap, hold | ✅ scrolls with the selection unchanged; tap selects; hold opens the card menu |
 | Android emulator full suite + crash sweep | ✅ 69 passed, 8 skipped, 22/22 windows |
+| Web version, headless Chrome at phone size, Browse with 60 cards, touch events: 200 px drag, tap | ✅ scrolls 271 px (goes on after the lift), nothing selected; tap selects that row |
+| Termux: `ankidesk_mobile.setup()` with a list on the Mac: drag, tap | ✅ scrolls 200 px, nothing selected; tap selects |
+| Other lists (combo box list, check boxes, double tap, rows moved by dragging, list hidden during a touch), host tests | ✅ |
+| Termux runtime (`build_bootstrap.sh` steps, run on the Mac) with imlib2 1.13.0 | ❌ `libraw.so` unresolved; ✅ without its RAW loader |
+| AnkiConnect's socket dead (`test_battery.py`): before / after the fix | ❌ 134 errors in under a second / ✅ listens again, answers |
+| Host tests | ✅ 420 passed |
 
-Not run: a phone or iPad, the web version and the Termux app (their code
-paths are covered by host tests only).
+Not run: the touch tests and AnkiConnect after a suspend on a phone or iPad,
+and the Termux app on a device.
