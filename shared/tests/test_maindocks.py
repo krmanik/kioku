@@ -8,6 +8,8 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import aqt
+import pytest
+from PyQt6 import sip
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QDockWidget, QMainWindow, QWidget
@@ -18,6 +20,17 @@ app = QApplication.instance() or QApplication([])
 
 RIGHT = Qt.DockWidgetArea.RightDockWidgetArea
 BOTTOM = Qt.DockWidgetArea.BottomDockWidgetArea
+
+
+@pytest.fixture(autouse=True)
+def windows_deleted():  # type: ignore[no-untyped-def]
+    """After each test, not when Python exits: the docks' signals then
+    reached a deleted window, and PyQt's clean-up crashed at times."""
+    yield
+    for window in QApplication.topLevelWidgets():
+        if isinstance(window, QMainWindow):
+            window.close()
+            sip.delete(window)
 
 
 def make(width: int) -> tuple[QMainWindow, MainDocks, QDockWidget]:
@@ -35,6 +48,8 @@ def make(width: int) -> tuple[QMainWindow, MainDocks, QDockWidget]:
 
 
 def settle() -> None:
+    # the first window of the process can take as long to show
+    app.processEvents()
     # past MainDocks' 200 ms wait for resizes to end
     QTest.qWait(300)
 

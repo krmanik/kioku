@@ -9,7 +9,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from aqt.qt import QApplication, QRect, QWidget
+from aqt.qt import QApplication, QRect, QWidget, sip
 
 from kioku import windows
 
@@ -92,6 +92,12 @@ def test_ios_main_window_keeps_webkits_handling(ios_keyboard, monkeypatch) -> No
     assert windows.keyboard_overlap(mw) == 0
 
 
+def _delete(*objects) -> None:  # type: ignore[no-untyped-def]
+    """Now, not when Python exits: PyQt's clean-up then crashed at times."""
+    for obj in objects:
+        sip.delete(obj)
+
+
 def test_iphone_title_bar_closes_the_keyboard(ios_keyboard, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     # GitHub issue #46: WebKit's bar above the keyboard is hidden where the
     # title bar has a button that closes it, while the keyboard is open
@@ -138,6 +144,7 @@ def test_iphone_title_bar_closes_the_keyboard(ios_keyboard, monkeypatch) -> None
     finally:
         app.removeEventFilter(manager)
         w.close()
+        _delete(w, manager)
 
 
 def test_title_keeps_its_start(monkeypatch) -> None:  # type: ignore[no-untyped-def]
@@ -158,6 +165,7 @@ def test_title_keeps_its_start(monkeypatch) -> None:  # type: ignore[no-untyped-
             assert sidebar.width() >= sidebar.sizeHint().width()
     finally:
         w.close()
+        _delete(w)
 
 
 def test_ipad_title_bar_has_no_keyboard_button(ios_keyboard, monkeypatch) -> None:  # type: ignore[no-untyped-def]
@@ -180,6 +188,7 @@ def test_ipad_title_bar_has_no_keyboard_button(ios_keyboard, monkeypatch) -> Non
     finally:
         app.removeEventFilter(manager)
         w.close()
+        _delete(w, manager)
 
 
 def test_ios_keyboard_doesnt_grow_a_window_past_the_screen(monkeypatch) -> None:  # type: ignore[no-untyped-def]
