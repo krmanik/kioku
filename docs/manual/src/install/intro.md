@@ -15,6 +15,9 @@ Without installing an app:
 | [kioku.krmanik.workers.dev](https://kioku.krmanik.workers.dev) | [Web browser](web.md) (experimental) |
 | `ghcr.io/krmanik/kioku-desktop` | [Self-hosted server](self-hosted.md) (Docker) |
 
+To try the FSRS-7 and RWKV schedulers, there is a separate app,
+[Kioku RWKV](rwkv.md) (experimental).
+
 Kioku isn't in the App Store or Google Play. On iPhone and iPad it's also on
 [TestFlight](ios.md#testflight) ([sign up](https://forms.gle/fw4YMTdGbgD8nqPe8)).
 

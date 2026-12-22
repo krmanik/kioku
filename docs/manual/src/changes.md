@@ -27,6 +27,8 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 - Android: cards zoom with two fingers, as in AnkiDroid
   ([issue #44](https://github.com/krmanik/kioku/issues/44)). The zoom
   stays from card to card and ends when you leave the review.
+- iPhone, iPad, Android: a card template or add-on page that sends
+  something to Anki the moment it opens no longer has it lost.
 
 ## 0.2.14
 

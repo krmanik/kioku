@@ -66,6 +66,7 @@ removes it at the end:
 | page-zoom | View › Zoom In three times (130%) makes the deck list's text 1.2x+ as tall on screen (CSS px × pinch scale × device pixels) with no sideways scroll; Reset Zoom restores it |
 | bottom-buttons | on a touch screen the deck list's bottom bar buttons are at least 44px tall with 14px+ text, and the bar shows them whole |
 | browse | search, row count, the editor page shows the selected note, Add over Browse is the active window |
+| rwkv | Kioku RWKV only: every model Deck Options offers is in the app; in a preset of its own, 8 cards answered, the RWKV state built from the review history, a recall prediction for a card (Card Info's), 3 cards reviewed with RWKV-Instant choosing them |
 | study, review, undo | overview, the picture card's question with its picture drawn, the answer, Good (review logged, next card), undo |
 | gamepad | the default controls through kioku.gamepad into Anki's shortcuts: Down highlights the test deck, A opens it, A studies, B on the question does nothing, A shows the answer, B answers Again (review logged), L1 undoes it, View and B go back |
 | gamepad-native | Android: real `KeyEvent`s (source gamepad: A, Start, d-pad) and a joystick `MotionEvent` (stick, right stick, hat, trigger) through `KiokuActivity` reach Python; a keyboard's arrow is not taken. iOS: Apple's `GCVirtualController` connects and disconnects as a controller Kioku watches; A pressed through Kioku's handler (iOS 17+; older: a snapshot's A) |
@@ -80,7 +81,9 @@ removes it at the end:
 | https | ankiweb.net answers with a verified certificate (`--no-network` skips) |
 
 `python3 -I shared/tools/apptest.py android --only browse,review` runs
-some tests (with what they need); `--list` names them. Reports:
+some tests (with what they need); `--list` names them. With
+`KIOKU_FLAVOR=rwkv` in the environment, both scripts build and test
+[Kioku RWKV](manual/src/install/rwkv.md) instead. Reports:
 `build/test-reports/<target>-<time>.md` and `.xml` (JUnit). Exit status 1
 when something failed.
 
