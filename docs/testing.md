@@ -1564,3 +1564,23 @@ with the arrow keys and Enter (it ignores `adb input tap` on files).
 Not run: the reporter's phone (model unknown), Android 12+ devices, the
 emulator suite.
 
+
+## Finger scrolling in lists, light flash, picker crash (2026-12-22, issue #45, TestFlight)
+
+iPhone 17 Pro Max simulator, iOS 27.1, dev build; touches sent to Qt's
+UIKit view.
+
+| Test | Result |
+| --- | --- |
+| Browse's table: tap selects one row; 300-row list: a 190 px drag scrolls 190 px and selects nothing, hold and drag selects 4 rows (`browse-scroll`) | ✅ |
+| Dark mode, finished deck opened 4 times, screen recorded, page area's brightness per frame: before | ❌ about 7 light frames (243 of 255) each time |
+| The same with `NIGHT_PAGE`; a deck with cards due | ✅ no light frame |
+| Combo box list, Cancel and Done tapped twice (`picker-double-tap`), build without the patch | ❌ crash at address 0 below `sendAction:to:from:forEvent:`, as in the report |
+| The same with `qios-picker-dismissed.patch` | ✅ |
+| Full in-app suite + crash sweep | ✅ 22/22 windows; 68 passed, 8 skipped, `filtered-deck-keyboard` failed: it expected a window wider than any iPhone (test fixed, passes) |
+| Host tests (`shared/tests/run.sh`) | ✅ 413 passed |
+| Android 13 emulator, Browse with 120 cards, real touches (`input swipe`): slow drag, flick (goes on after the finger lifts), tap, hold | ✅ scrolls with the selection unchanged; tap selects; hold opens the card menu |
+| Android emulator full suite + crash sweep | ✅ 69 passed, 8 skipped, 22/22 windows |
+
+Not run: a phone or iPad, the web version and the Termux app (their code
+paths are covered by host tests only).

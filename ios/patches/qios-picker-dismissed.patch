@@ -1,0 +1,41 @@
+diff --git a/src/plugins/platforms/ios/qiosmenu.mm b/src/plugins/platforms/ios/qiosmenu.mm
+index 7541c5c0..77c12bfb 100644
+--- a/src/plugins/platforms/ios/qiosmenu.mm
++++ b/src/plugins/platforms/ios/qiosmenu.mm
+@@ -116,6 +116,10 @@ static NSString *const kSelectorPrefix = @"_qtMenuItem_";
+     QIOSMenuItemList m_visibleMenuItems;
+     QPointer<QObject> m_focusObjectWithPickerView;
+     NSInteger m_selectedRow;
++    // The menu was dismissed and has let go of this view. UIKit keeps the
++    // toolbar on screen while the keyboard animates away, and a second tap
++    // on Cancel or Done then found no current menu
++    BOOL m_dismissed;
+ }
+ 
+ - (instancetype)initWithVisibleMenuItems:(const QIOSMenuItemList &)visibleMenuItems selectItem:(const QIOSMenuItem *)selectItem
+@@ -165,6 +169,7 @@ static NSString *const kSelectorPrefix = @"_qtMenuItem_";
+             selector:@selector(cancelMenu)
+             name:@"UIKeyboardWillHideNotification" object:nil];
+     } else {
++        m_dismissed = YES;
+         [[NSNotificationCenter defaultCenter]
+             removeObserver:self
+             name:@"UIKeyboardWillHideNotification" object:nil];
+@@ -207,6 +212,8 @@ static NSString *const kSelectorPrefix = @"_qtMenuItem_";
+ 
+ - (void)closeMenu
+ {
++    if (m_dismissed || !QIOSMenu::currentMenu())
++        return;
+     if (!m_visibleMenuItems.isEmpty())
+         QIOSMenu::currentMenu()->handleItemSelected(m_visibleMenuItems.at(m_selectedRow));
+     else
+@@ -215,6 +222,8 @@ static NSString *const kSelectorPrefix = @"_qtMenuItem_";
+ 
+ - (void)cancelMenu
+ {
++    if (m_dismissed || !QIOSMenu::currentMenu())
++        return;
+     QIOSMenu::currentMenu()->dismiss();
+ }
+ 

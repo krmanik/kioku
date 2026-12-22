@@ -1450,7 +1450,8 @@ def t_filtered_deck_keyboard():
 
     dialog = FilteredDeckConfigDialog(mw, search=f"deck:\"{DECK}\"")
     try:
-        yield Until(lambda: dialog.isVisible() and dialog.width() > 600, 10, "the dialog fills the screen")
+        full = dialog.screen().availableGeometry().width()
+        yield Until(lambda: dialog.isVisible() and dialog.width() >= full, 10, "the dialog fills the screen")
         dialog.form.resched.setChecked(False)  # shows the preview delays
         dialog.form.secondFilter.setChecked(True)
         dialog.form.allow_empty.setFocus()
@@ -1915,6 +1916,56 @@ def t_touch_cancel_dialog():
     return "cancel's release opened a dialog, tapped in it; no crash"
 
 
+def t_picker_double_tap():
+    """TestFlight (iPad13,4, 0.2.14): a crash on a tap on the bar above a
+    combo box's list. Its Cancel and Done stay on screen while the list
+    slides away; a second tap found no open menu (address 0,
+    ios/patches/qios-picker-dismissed.patch). Crashed the app before the
+    fix."""
+    if sys.platform != "ios":
+        raise Skip("UIKit's picker")
+    from aqt.qt import QComboBox, QDialog, QVBoxLayout
+    from kioku_platform.webview import prop
+    from rubicon.objc import SEL, ObjCClass, ObjCInstance, objc_id
+
+    app = prop(ObjCClass("UIApplication"), "sharedApplication")
+    dialog = QDialog(mw)
+    combo = QComboBox(dialog)
+    combo.addItems(["one", "two", "three"])
+    QVBoxLayout(dialog).addWidget(combo)
+    dialog.show()
+    done = []
+    try:
+        yield Until(lambda: dialog.windowHandle() and dialog.windowHandle().isExposed(), 5, "dialog shown")
+        for button in ("cancelMenu", "closeMenu"):
+            combo.setFocus()
+            yield 0.5
+
+            def tap_twice():
+                view = ObjCInstance(objc_id(int(dialog.winId())))
+                responder = prop(view, "window").valueForKey_("firstResponder")
+                holder = prop(responder, "inputView") if responder is not None else None
+                found = [v for v in (holder.subviews() if holder is not None else [])
+                         if v.objc_class.name == "QUIPickerView"]
+                if not found:
+                    done.append(f"no picker: {responder}, {holder}")
+                    return
+                for _ in range(2):
+                    app.sendAction_to_from_forEvent_(SEL(button), found[0], None, None)
+                done.append(button)
+
+            QTimer.singleShot(700, tap_twice)
+            combo.showPopup()  # returns when the list closes
+            yield Until(lambda: done, 5, "the list's bar tapped")
+            check(done == [button], f"{done}")
+            done.clear()
+            yield 0.5
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+    return "Cancel and Done tapped twice each; no crash"
+
+
 class _Finger:
     """A finger on a widget: UIKit touches on iOS; elsewhere the mouse events
     Qt makes from a touch (they carry the touch screen as their device)."""
@@ -2333,6 +2384,7 @@ TESTS = [
     ("keyboard-window-size", t_keyboard_window_size),
     ("symbol-glyphs", t_symbol_glyphs),
     ("touch-cancel-dialog", t_touch_cancel_dialog),
+    ("picker-double-tap", t_picker_double_tap),
     ("accessibility", t_accessibility),
     ("ankiweb-service", t_ankiweb_service),
     ("addon-window", t_addon_window),
