@@ -572,7 +572,8 @@ def t_editor_keyboard_button():
         native = web.page()._web
         yield Until(native.typing_focus, 10, "a field takes typing")
         yield Until(button, 5, "the keyboard button in the title bar")
-        native.type_text("kioku")
+        for text in ("kioku", "\n", "second line"):  # Return stays a new line
+            native.type_text(text)
         typing = bar()
         height = kioku_platform.keyboard_frame()[3]
         windows.WindowManager._bar(win).keyboard_button.click()
@@ -589,10 +590,10 @@ def t_editor_keyboard_button():
         yield Js(web, "(document.getElementById('kiokuPad').remove(), 1)")
     finally:
         yield from close_editor(win, web, chooser, first_notetype)
-    check("kioku" in (text or ""), f"the field has {text!r} after the keyboard closed")
+    check(text == "kioku<br>second line", f"the field has {text!r} after the keyboard closed")
     check(not typing, "WebKit's bar is above the keyboard in the Add window")
     check(pad, "a number pad lost WebKit's bar")
-    return f"no bar in Add (keyboard {height:.0f} pt), closed from the title bar; number pad keeps its bar"
+    return f"no bar in Add (keyboard {height:.0f} pt), Return makes a new line, closed from the title bar; number pad keeps its bar"
 
 
 def t_pinch_zoom():
