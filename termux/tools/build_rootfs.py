@@ -61,6 +61,8 @@ DROP_PATTERNS = [
     r"^var/(cache|lib/dpkg|lib/apt|log)/",
     r"^(libexec|share)/installed-tests/",
     r"^etc/apt/",
+    # camera RAW images: needs libraw, which imlib2 (1.13.0) doesn't depend on
+    r"^lib/imlib2/loaders/raw\.so$",
 ]
 
 # Libraries provided by Android itself.
