@@ -43,7 +43,7 @@ rsync -a "$ROOT/../build/wheels/ios/site/" "$ROOT/build/site$SUFFIX/"
     -DQT_HOST_PATH="$QT/macos" -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 \
     -DKIOKU_TEAM="$TEAM" -DKIOKU_VERSION="$VERSION" -DKIOKU_BUILD="$BUILD_NUMBER" \
     -DKIOKU_ANKI_SRC_NAME="${ANKI_SRC_NAME:-anki}" -DKIOKU_APP_ID="$APP_ID" -DKIOKU_APP_NAME="$APP_NAME" \
-    -DKIOKU_SCHEME="${KIOKU_SCHEME:-kioku}" -DKIOKU_SITE="$ROOT/build/site$SUFFIX" > /dev/null
+    -DKIOKU_SCHEME="${KIOKU_SCHEME:-kioku}" -DKIOKU_APPICON="${KIOKU_APPICON:-AppIcon}" -DKIOKU_SITE="$ROOT/build/site$SUFFIX" > /dev/null
 
 cd "$ROOT/build/xcode-dev$SUFFIX"
 if [ -n "$TEAM" ]; then

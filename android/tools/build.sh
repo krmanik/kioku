@@ -56,8 +56,9 @@ rsync -a "$ROOT/../build/wheels/android/site/" "$SITE/"
 mkdir -p "$BUILD/package"
 rsync -a --delete --exclude assets "$ROOT/package/" "$BUILD/package/"
 if [ "$APP_ID" != io.ankidesk.kioku ]; then
-    # another app next to Kioku: its own application ID and name; the Java
-    # classes keep their package (the namespace)
+    # another app next to Kioku: its own icon (package-rwkv/), application ID
+    # and name; the Java classes keep their package (the namespace)
+    rsync -a "$ROOT/package$SUFFIX/" "$BUILD/package/"
     APP_ID=$APP_ID APP_NAME=$APP_NAME perl -pi -e \
         's/^( *)defaultConfig \{/$&\n$1    applicationId "$ENV{APP_ID}"/' "$BUILD/package/build.gradle"
     APP_ID=$APP_ID APP_NAME=$APP_NAME perl -pi -e \

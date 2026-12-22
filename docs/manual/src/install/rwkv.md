@@ -8,8 +8,10 @@ schedulers: **FSRS-7**, **RWKV-Curve** and **RWKV-Instant**
 ([issue #26](https://github.com/krmanik/kioku/issues/26)). Everything else
 works as in Kioku.
 
-It is a separate app. It installs next to Kioku and keeps its own
-collection, add-ons and settings. For everyday use, take the
+<img src="../images/icon-rwkv.svg" width="64" alt="Kioku RWKV's icon: a purple card with a network">
+
+It is a separate app with a purple icon. It installs next to Kioku and keeps
+its own collection, add-ons and settings. For everyday use, take the
 [regular Kioku](intro.md).
 
 ## Install

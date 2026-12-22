@@ -77,7 +77,7 @@ if [ "${1:-}" != --upload-only ]; then
         -DQT_HOST_PATH="$QT/macos" -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 \
         -DKIOKU_TEAM="$TEAM" -DKIOKU_VERSION="$VERSION" -DKIOKU_BUILD="$BUILD_NUMBER" \
         -DKIOKU_ANKI_SRC_NAME="${ANKI_SRC_NAME:-anki}" -DKIOKU_APP_ID="$APP_ID" -DKIOKU_APP_NAME="$APP_NAME" \
-        -DKIOKU_SCHEME="${KIOKU_SCHEME:-kioku}" -DKIOKU_SITE="$SITE" "${SIGNING[@]}" > /dev/null
+        -DKIOKU_SCHEME="${KIOKU_SCHEME:-kioku}" -DKIOKU_APPICON="${KIOKU_APPICON:-AppIcon}" -DKIOKU_SITE="$SITE" "${SIGNING[@]}" > /dev/null
 
     rm -rf "$OUT" && mkdir -p "$OUT"
     echo "Archiving $APP_NAME $VERSION ($BUILD_NUMBER)"

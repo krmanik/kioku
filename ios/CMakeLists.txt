@@ -21,6 +21,7 @@ set(KIOKU_ANKI_SRC_NAME "anki" CACHE STRING "Anki source folder in deps/")
 set(KIOKU_APP_ID "io.ankidesk.kioku" CACHE STRING "Bundle identifier")
 set(KIOKU_APP_NAME "Kioku" CACHE STRING "App name under the icon")
 set(KIOKU_SCHEME "kioku" CACHE STRING "Scheme of the app's links (kioku/urlscheme.py)")
+set(KIOKU_APPICON "AppIcon" CACHE STRING "App icon in res/Assets.xcassets")
 set(KIOKU_SITE "${CMAKE_SOURCE_DIR}/build/site" CACHE PATH "site-packages folder to bundle")
 
 set(DEPS ${CMAKE_SOURCE_DIR}/deps)
@@ -94,7 +95,7 @@ set_target_properties(Kioku PROPERTIES
     XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
     XCODE_ATTRIBUTE_ENABLE_BITCODE NO
     XCODE_ATTRIBUTE_DEAD_CODE_STRIPPING YES
-    XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME AppIcon
+    XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME ${KIOKU_APPICON}
     XCODE_ATTRIBUTE_LD_RUNPATH_SEARCH_PATHS "@executable_path/Frameworks"
     XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "${KIOKU_TEAM}"
     XCODE_ATTRIBUTE_CODE_SIGN_STYLE Automatic

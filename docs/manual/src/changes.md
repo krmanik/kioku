@@ -4,6 +4,8 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
 ## Next release
 
+- Termux: the app's icon has a small terminal in the corner, to tell it
+  from the native Android app.
 - Browse and all other lists scroll with a finger as in other phone apps:
   a drag scrolls smoothly and no longer selects the rows it passes, a tap
   selects. Hold a row and drag to select several; hold and let go for its
