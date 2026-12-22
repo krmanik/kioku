@@ -1590,6 +1590,9 @@ memory), iPhone 17 Pro Max simulator (iOS 27.1), dev builds; the regular app
 | Host tests, regular Anki | ✅ 425 passed |
 | Regular Kioku, Android: full in-app suite + crash sweep | ✅ 69 passed, 9 skipped, 22/22 windows |
 | Regular Kioku, iOS: full in-app suite + crash sweep | ✅ 69 passed, 9 skipped, 22/22 windows |
+| Later the same day, with the icons and `main` merged (issue #46): Kioku RWKV, full in-app suite + crash sweep | ✅ iPhone 15 Pro Max 71 passed, 8 skipped; simulator 71 passed, 8 skipped; Android emulator 70 passed, 9 skipped; 22/22 windows each |
+| The three icons side by side: iPhone simulator (Kioku, Kioku RWKV), Android launcher (Kioku, Kioku RWKV, the Termux app) | ✅ told apart at a glance |
+| Host tests against the fork, after that merge | ✅ 440 passed, 1 skipped |
 | GitHub Actions, flavor `rwkv`: signed APK, unsigned IPA | ✅ 125 MB, 110 MB |
 
 Not run: an Android phone, AnkiWeb, TestFlight (`KIOKU_FLAVOR=rwkv
