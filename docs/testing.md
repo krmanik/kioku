@@ -62,6 +62,7 @@ removes it at the end:
 | add-window | Add window: the note's text reaches the editor page, Add saves it to the deck, the editor clears; `activeWindow()` is Add |
 | editor-formatting | Add window: on a selection in a field, bold, italic, underline, superscript, subscript (on and off again), text colour, highlight, remove formatting, MathJax inline, cloze (Cloze note); underline at the caret, then a typed letter is underlined |
 | editor-caret | Add window: a field that gets the focus back without a tap (after the next field had it) keeps its caret, and a backward selection |
+| editor-keyboard-button | iPhone, Add window: no bar above the keyboard, Return makes a new line, the title bar's button closes the keyboard and keeps the text; a number field keeps the bar |
 | deck-list | the deck list shows the deck |
 | page-zoom | View › Zoom In three times (130%) makes the deck list's text 1.2x+ as tall on screen (CSS px × pinch scale × device pixels) with no sideways scroll; Reset Zoom restores it |
 | bottom-buttons | on a touch screen the deck list's bottom bar buttons are at least 44px tall with 14px+ text, and the bar shows them whole |
@@ -1590,3 +1591,20 @@ UIKit view.
 
 Not run: the touch tests and AnkiConnect after a suspend on a phone or iPad,
 and the Termux app on a device.
+
+## No bar above the iPhone's keyboard, and the round before the next release (2026-12-22, issue #46)
+
+Dev builds of `main` with the branch of PR #43 merged. iPhone 17 Pro Max
+simulator (iOS 27.1), iPhone 15 Pro Max, Android 13 emulator (2 GB).
+
+| Test | Result |
+| --- | --- |
+| Add window with the keyboard open, before / after | the bar takes 68 pt; keyboard and bar 413 pt / no bar, 345 pt, Tags and the buttons end 64 pt lower |
+| Three lines typed with Return, then the title bar's button (`editor-keyboard-button`) | ✅ saved as `one<br>two<br>three`, keyboard closed, text kept |
+| WebKit's keyboard type for each kind of field | text, search, password, e-mail, URL, `type=number`: a Return key, no bar; `inputmode` numeric or decimal, `type=tel`: a pad, bar kept |
+| Browse in dark mode, the keyboard button beside Sidebar | ✅ both fit; the title now ends in an ellipsis (it lost both ends) |
+| Regular Kioku, simulator: full in-app suite + crash sweep | ✅ 70 passed, 9 skipped, 22/22 windows. The run before: `editor-keyboard-button` read the page's focus before its blur arrived (the test waits now) |
+| Regular Kioku, Android emulator: the same | ✅ 69 passed, 10 skipped, 22/22 windows. The run before, with a Gradle build beside it: `bottom-buttons` got no answer from the web view in time; 4 later runs did |
+| Host tests | ✅ 441 passed, twice. Once Python crashed at exit after all had passed: tests left their windows to PyQt's clean-up; they delete them now |
+| Termux app with a runtime of today's packages (OpenSSL 4 next to 3): start, HTTPS from Python, x11vnc, Xvfb | ✅ Anki starts; `ankiweb.net` answers with a verified certificate |
+| Termux on-device tests (`termux/tools/test_on_device.sh`) | ❌ 2 of 30 failed in 2 of 3 runs, "The remote screen (Xvfb) didn't start" (fixed, see [fixes](fixes.md)); after the fix ✅ 31 passed, 3 runs of 3 |
