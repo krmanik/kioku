@@ -42,6 +42,9 @@
 ## Touch
 
 - **Tap** for a click, **drag** to scroll lists and pages.
+- **In lists** (Browse, its sidebar, add-ons): **hold** a row, then drag, to
+  select several; hold and let go for its menu. With a mouse or trackpad on
+  Android, dragging selects, as on a computer.
 - **While reviewing**, Anki hides its Edit and More buttons on a narrow
   screen; Kioku offers them in the **Edit** menu (**Edit Current**,
   **More**: flag, bury, suspend, card info…).

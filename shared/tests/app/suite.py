@@ -575,6 +575,26 @@ def t_editor_keyboard_toolbar():
     return f"toolbar at {toolbar}, editor ends {bottom}, keyboard at {top:.0f}"
 
 
+def t_pinch_zoom():
+    """GitHub issue #44: cards zoom with two fingers on Android, as in
+    AnkiDroid. Android's WebView does only with its built-in zoom on: the
+    main window's page has it, the top and bottom bars don't. The card's
+    viewport has to allow it too."""
+    if sys.platform != "android":
+        raise Skip("WKWebView zooms by itself")
+    mw.moveToState("deckBrowser")
+    yield Until(lambda: mw.state == "deckBrowser", 10, "deck list")
+    on = {name: web.page()._web.pinch_zoom()
+          for name, web in (("main", mw.web), ("top bar", mw.toolbarWeb), ("bottom bar", mw.bottomWeb))}
+    check(on == {"main": True, "top bar": False, "bottom bar": False}, f"built-in zoom {on}")
+    viewport = yield Js(mw.web, "(document.querySelector('meta[name=viewport]') || {}).content || ''")
+    import re
+
+    tight = re.search(r"user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0*)?(?![\d.])", viewport or "")
+    check(not tight, f"viewport {viewport!r} doesn't allow zooming")
+    return f"main page zooms, bars don't; viewport {viewport!r}"
+
+
 def t_bottom_buttons():
     """TestFlight (iPhone SE): the deck list's bottom bar buttons (Get
     Shared, Create Deck, Import File) were desktop-sized, 32px tall with
@@ -1460,6 +1480,47 @@ def t_deck_options():
     return f"{inputs} inputs, page/window width {width}"
 
 
+def t_filtered_deck_keyboard():
+    """TestFlight (iPad, landscape): after a field of the filtered deck
+    dialog had the keyboard, its buttons were gone. The keyboard's margin
+    made the layout's minimum height more than the screen's, and Qt grew
+    the window past the screen's bottom, where it stayed after the keyboard
+    closed (windows._keyboard_room). A keyboard as tall as a landscape
+    iPad's, relative to the screen, is reported to Kioku here."""
+    if sys.platform != "ios":
+        raise Skip("UIKit's keyboard frame (kioku_platform.keyboard)")
+    from aqt.filtered_deck import FilteredDeckConfigDialog
+    from aqt.qt import QDialogButtonBox
+
+    from kioku_platform import keyboard
+
+    dialog = FilteredDeckConfigDialog(mw, search=f"deck:\"{DECK}\"")
+    try:
+        full = dialog.screen().availableGeometry().width()
+        yield Until(lambda: dialog.isVisible() and dialog.width() >= full, 10, "the dialog fills the screen")
+        dialog.form.resched.setChecked(False)  # shows the preview delays
+        dialog.form.secondFilter.setChecked(True)
+        dialog.form.allow_empty.setFocus()
+        yield 1
+        screen = dialog.screen().availableGeometry()
+        content = dialog.layout().minimumSize().height()
+        top = int(content * 0.6)  # above it: 60% of what the contents need
+        keyboard.update(keyboard.CHANGE, (0.0, float(top), float(screen.width()), float(screen.height() - top)))
+        yield 0.5
+        open_height = dialog.height()
+        keyboard.update(keyboard.HIDE, None)
+        yield 0.5
+        buttons = dialog.findChild(QDialogButtonBox)
+        bottom = buttons.mapTo(dialog, buttons.rect().bottomLeft()).y()
+    finally:
+        keyboard.update(keyboard.HIDE, None)
+        dialog.reject()
+    check(open_height <= screen.height(), f"window {open_height} tall with the keyboard, screen {screen.height()}")
+    check(dialog.height() <= screen.height() and bottom < screen.height(),
+          f"after the keyboard: window {dialog.height()}, buttons end at {bottom}, screen {screen.height()}")
+    return f"window {open_height} with the keyboard, buttons end at {bottom} after (screen {screen.height()})"
+
+
 def t_export_apkg():
     from anki.collection import DeckIdLimit, ExportAnkiPackageOptions
 
@@ -1808,6 +1869,271 @@ def t_symbol_glyphs():
     return "all drawn"
 
 
+_FAKE_TOUCH = {}
+
+
+def _fake_touch(x: float, y: float):
+    """A UITouch whose location in any view is (x, y), for Qt's touch handlers
+    (QUIView reads only type and locationInView:)."""
+    from rubicon.objc import NSInteger, ObjCClass, objc_method
+    from rubicon.objc.types import CGPoint
+
+    if "cls" not in _FAKE_TOUCH:
+        points = _FAKE_TOUCH["points"] = {}
+
+        # this module's annotations are strings (from __future__), which
+        # rubicon would look up in its globals: give the types themselves
+        def touch_type(self):
+            return 0  # UITouchTypeDirect
+
+        def location(self, view):
+            return CGPoint(*points.get(self.ptr.value, (0, 0)))
+
+        touch_type.__annotations__ = {"return": NSInteger}
+        location.__annotations__ = {"return": CGPoint}
+
+        class KiokuTestTouch(ObjCClass("UITouch")):
+            type = objc_method(touch_type)
+            locationInView_ = objc_method(location)
+
+        _FAKE_TOUCH["cls"] = KiokuTestTouch
+    touch = _FAKE_TOUCH["cls"].alloc().init()
+    _FAKE_TOUCH["points"][touch.ptr.value] = (x, y)
+    return touch
+
+
+def t_touch_cancel_dialog():
+    """TestFlight (iPads, 3 reports): a crash in Qt's processTouchEvent.
+    When UIKit cancels a touch, Qt sends a mouse release for each touch it
+    turned into mouse events, iterating its list of them. A release that
+    clicks a button whose slot opens a dialog (exec()) runs a nested event
+    loop, and a tap in that dialog clears the list, so the iteration went on
+    through freed memory (ios/patches/qtgui-touchcancel-synth-copy.patch).
+    Crashed the app before the fix."""
+    if sys.platform != "ios":
+        raise Skip("UIKit touches (Android: QtGui not patched)")
+    from aqt.qt import QDialog, QPushButton, QVBoxLayout
+    from rubicon.objc import ObjCClass, ObjCInstance, objc_id
+
+    def view(w):
+        return ObjCInstance(objc_id(int(w.winId())))
+
+    NSSet = ObjCClass("NSSet")
+    events = []
+    outer = QDialog(mw)
+    button = QPushButton("Open", outer)
+    button.setMinimumHeight(120)
+    QVBoxLayout(outer).addWidget(button)
+    outer.resize(400, 300)
+
+    def open_inner():
+        events.append("clicked")
+        inner = QDialog(mw)
+        inner.resize(300, 200)
+
+        def tap():
+            v, taps = view(inner), NSSet.setWithObject_(_fake_touch(50, 50))
+            v.touchesBegan_withEvent_(taps, None)
+            QTimer.singleShot(150, lambda: (v.touchesEnded_withEvent_(taps, None),
+                                            events.append("inner tap"),
+                                            QTimer.singleShot(300, inner.accept)))
+
+        QTimer.singleShot(300, tap)
+        inner.exec()
+        events.append("inner closed")
+
+    button.clicked.connect(open_inner)
+    outer.show()
+    try:
+        yield Until(lambda: outer.windowHandle() and outer.windowHandle().isExposed(), 5, "dialog shown")
+        yield 0.3
+        center = button.geometry().center()
+        touches = NSSet.setWithObject_(_fake_touch(center.x(), center.y()))
+        v = view(outer)
+        v.touchesBegan_withEvent_(touches, None)
+        yield Until(button.isDown, 5, "button pressed by the touch")
+        v.touchesCancelled_withEvent_(touches, None)
+        yield Until(lambda: "inner closed" in events, 10, "the inner dialog opened, tapped and closed")
+        yield 0.5
+    finally:
+        outer.close()
+        outer.deleteLater()
+    check(events == ["clicked", "inner tap", "inner closed"], f"events {events}")
+    return "cancel's release opened a dialog, tapped in it; no crash"
+
+
+def t_picker_double_tap():
+    """TestFlight (iPad13,4, 0.2.14): a crash on a tap on the bar above a
+    combo box's list. Its Cancel and Done stay on screen while the list
+    slides away; a second tap found no open menu (address 0,
+    ios/patches/qios-picker-dismissed.patch). Crashed the app before the
+    fix."""
+    if sys.platform != "ios":
+        raise Skip("UIKit's picker")
+    from aqt.qt import QComboBox, QDialog, QVBoxLayout
+    from kioku_platform.webview import prop
+    from rubicon.objc import SEL, ObjCClass, ObjCInstance, objc_id
+
+    app = prop(ObjCClass("UIApplication"), "sharedApplication")
+    dialog = QDialog(mw)
+    combo = QComboBox(dialog)
+    combo.addItems(["one", "two", "three"])
+    QVBoxLayout(dialog).addWidget(combo)
+    dialog.show()
+    done = []
+    try:
+        yield Until(lambda: dialog.windowHandle() and dialog.windowHandle().isExposed(), 5, "dialog shown")
+        for button in ("cancelMenu", "closeMenu"):
+            combo.setFocus()
+            yield 0.5
+
+            def tap_twice():
+                view = ObjCInstance(objc_id(int(dialog.winId())))
+                responder = prop(view, "window").valueForKey_("firstResponder")
+                holder = prop(responder, "inputView") if responder is not None else None
+                found = [v for v in (holder.subviews() if holder is not None else [])
+                         if v.objc_class.name == "QUIPickerView"]
+                if not found:
+                    done.append(f"no picker: {responder}, {holder}")
+                    return
+                for _ in range(2):
+                    app.sendAction_to_from_forEvent_(SEL(button), found[0], None, None)
+                done.append(button)
+
+            QTimer.singleShot(700, tap_twice)
+            combo.showPopup()  # returns when the list closes
+            yield Until(lambda: done, 5, "the list's bar tapped")
+            check(done == [button], f"{done}")
+            done.clear()
+            yield 0.5
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+    return "Cancel and Done tapped twice each; no crash"
+
+
+class _Finger:
+    """A finger on a widget: UIKit touches on iOS; elsewhere the mouse events
+    Qt makes from a touch (they carry the touch screen as their device)."""
+
+    def __init__(self, widget) -> None:
+        self.widget = widget
+        self.at = None
+        self.touches = None
+
+    def _send(self, phase: str) -> None:
+        from aqt.qt import QEvent, QPoint, QPointF, Qt
+
+        point = QPoint(*self.at)
+        if sys.platform == "ios":
+            from rubicon.objc import ObjCClass, ObjCInstance, objc_id
+
+            window = self.widget.window()
+            pos = self.widget.mapTo(window, point)
+            if self.touches is None:
+                self.touch = _fake_touch(pos.x(), pos.y())
+                self.touches = ObjCClass("NSSet").setWithObject_(self.touch)
+            _FAKE_TOUCH["points"][self.touch.ptr.value] = (pos.x(), pos.y())
+            view = ObjCInstance(objc_id(int(window.winId())))
+            getattr(view, f"touches{phase}_withEvent_")(self.touches, None)
+            if phase == "Ended":
+                self.touches = None
+            return
+        from PyQt6.QtGui import QInputDevice, QMouseEvent, QPointingDevice
+
+        device = _FAKE_TOUCH.setdefault("device", QPointingDevice(
+            "kioku test", 4242, QInputDevice.DeviceType.TouchScreen,
+            QPointingDevice.PointerType.Finger, QInputDevice.Capability.Position, 1, 0))
+        kind = {"Began": QEvent.Type.MouseButtonPress, "Moved": QEvent.Type.MouseMove,
+                "Ended": QEvent.Type.MouseButtonRelease}[phase]
+        left, none = Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton
+        QApplication.sendEvent(self.widget, QMouseEvent(
+            kind, QPointF(point), QPointF(self.widget.mapToGlobal(point)),
+            none if phase == "Moved" else left, none if phase == "Ended" else left,
+            Qt.KeyboardModifier.NoModifier, device))
+
+    def down(self, x: int, y: int) -> None:
+        self.at = (x, y)
+        self._send("Began")
+
+    def move(self, x: int, y: int) -> None:
+        self.at = (x, y)
+        self._send("Moved")
+
+    def up(self) -> None:
+        self._send("Ended")
+
+
+def t_browse_scroll():
+    """A finger's drag in Browse scrolls and selects nothing (it selected
+    every row it passed), a tap selects a row, hold and drag a range."""
+    from aqt.qt import QStandardItem, QStandardItemModel, QTableView, QVBoxLayout, QDialog, QAbstractItemView
+
+    browser = aqt.dialogs.open("Browser", mw)
+    yield Until(lambda: windows_of("Browser"), 15, "Browse window")
+    browser.search_for(f"tag:{TAG}")
+    yield Until(lambda: browser.table.len() > 1, 15, "search results")
+    from kioku import touchscroll
+
+    table = browser.form.tableView
+    check(table.findChild(touchscroll.TouchScroll) is not None, "Browse's table has no finger scrolling")
+    check(table.rowHeight(0) >= touchscroll.ROW_HEIGHT, f"rows are {table.rowHeight(0)} px high")
+    yield 0.5
+    table.selectionModel().clearSelection()
+    finger = _Finger(table.viewport())
+    finger.down(40, table.rowHeight(0) + 8)
+    yield 0.1
+    finger.up()
+    yield 0.3
+    got = [i.row() for i in table.selectionModel().selectedRows()]
+    check(got == [1], f"a tap on row 1 selected {got}")
+    close_extra_windows()
+    yield Until(lambda: not windows_of("Browser"), 10, "Browse closed")
+
+    # a list longer than the screen (the test deck has a few notes only)
+    dialog = QDialog(mw)
+    dialog.setWindowTitle("Kioku list")
+    view = QTableView(dialog)
+    model = QStandardItemModel(300, 1, view)
+    for i in range(300):
+        model.setItem(i, 0, QStandardItem(f"row {i}"))
+    view.setModel(model)
+    view.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+    QVBoxLayout(dialog).addWidget(view)
+    dialog.show()
+    try:
+        yield Until(lambda: dialog.windowHandle() and dialog.windowHandle().isExposed(), 5, "list shown")
+        yield 0.5
+        selected = lambda: sorted(i.row() for i in view.selectionModel().selectedRows())
+        bar = view.verticalScrollBar()
+        finger = _Finger(view.viewport())
+        finger.down(60, 260)
+        for y in range(250, 50, -20):
+            yield 0.02
+            finger.move(60, y)
+        yield 0.1
+        dragged = bar.value()
+        finger.up()
+        yield 0.3
+        check(150 <= dragged <= 210, f"a 190 px drag scrolled {dragged} px")
+        check(selected() == [], f"a drag selected {selected()}")
+        yield 1.5
+        first = view.rowAt(20)
+        height = view.rowHeight(0)
+        finger.down(60, 20)
+        yield 0.8
+        for i in range(1, 7):
+            finger.move(60, 20 + i * height // 2)
+            yield 0.02
+        finger.up()
+        yield 0.3
+        check(selected() == list(range(first, first + 4)), f"hold and drag from {first} selected {selected()}")
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+    return f"tap selects, a drag scrolled {dragged} px and selected nothing, hold and drag 4 rows"
+
+
 def t_accessibility():
     """Issue #22: with an accessibility service on that is not a screen
     reader (password managers, Xiaomi's and Samsung's system services), Qt's
@@ -2066,9 +2392,11 @@ TESTS = [
     ("editor-keyboard-toolbar", t_editor_keyboard_toolbar),
     ("deck-list", t_deck_browser),
     ("page-zoom", t_page_zoom),
+    ("pinch-zoom", t_pinch_zoom),
     ("bottom-buttons", t_bottom_buttons),
     ("browse", t_browse),
     ("browse-columns", t_browse_columns),
+    ("browse-scroll", t_browse_scroll),
     ("numpad-done", t_numpad_done),
     ("study", t_study),
     ("review", t_review),
@@ -2083,6 +2411,7 @@ TESTS = [
     ("media-server", t_review_picture),
     ("statistics", t_stats),
     ("deck-options", t_deck_options),
+    ("filtered-deck-keyboard", t_filtered_deck_keyboard),
     ("export-apkg", t_export_apkg),
     ("export-csv", t_export_csv),
     ("export-window", t_export_window),
@@ -2100,6 +2429,8 @@ TESTS = [
     ("main-keyboard-bar", t_main_keyboard_bar),
     ("keyboard-window-size", t_keyboard_window_size),
     ("symbol-glyphs", t_symbol_glyphs),
+    ("touch-cancel-dialog", t_touch_cancel_dialog),
+    ("picker-double-tap", t_picker_double_tap),
     ("accessibility", t_accessibility),
     ("ankiweb-service", t_ankiweb_service),
     ("addon-window", t_addon_window),

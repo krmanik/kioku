@@ -646,6 +646,7 @@ class QWebEnginePage(QObject, _Lenient):
             (webscripts.BRIDGE_QUEUE, start, True),
             (webscripts.SHADOW_SELECTION, start, True),
             (webscripts.CUSTOM_ELEMENTS, start, True),
+            (webscripts.NIGHT_PAGE, start, True),
             (webscripts.VIEWPORT, end, True),
         ]
         headers = self._profile._headers_for(_media_server_url(), api=True)

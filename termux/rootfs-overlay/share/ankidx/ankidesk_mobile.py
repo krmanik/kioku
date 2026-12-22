@@ -17,7 +17,9 @@ from aqt.qt import (
     QAbstractItemView,
     QAbstractScrollArea,
     QApplication,
+    QEvent,
     QMessageBox,
+    QObject,
     QScrollArea,
     QWebEngineScript,
     QWidget,
@@ -28,6 +30,7 @@ import ankidesk_touch as touch
 from ankidesk_keyboard import Keyboard
 from ankidesk_keyboard import install as install_keyboard
 from ankidesk_menu import android_request
+from kioku import touchscroll
 
 FONT_FACTOR = float(os.environ.get("ANKIDX_FONT_FACTOR", "1.2"))
 
@@ -182,8 +185,19 @@ def _on_will_set_content(web_content, context) -> None:
 
 
 def _drag_scrolls(area: QAbstractScrollArea) -> bool:
-    # Lists and plain scroll areas; text edits keep dragging for selection.
-    return isinstance(area, QAbstractItemView) or type(area) is QScrollArea
+    # Plain scroll areas; lists have their own (_ListTouch), text edits keep
+    # dragging for selection.
+    return type(area) is QScrollArea
+
+
+class _ListTouch(QObject):
+    """Lists scroll with a drag and select with a tap, as in the native apps
+    (shared/python/kioku/touchscroll.py)."""
+
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt API
+        if event.type() == QEvent.Type.Show and isinstance(obj, QAbstractItemView):
+            touchscroll.adopt(obj)
+        return False
 
 
 def _prompt_for_file_then_import(mw) -> None:
@@ -236,8 +250,11 @@ def setup() -> None:
             font.setPixelSize(round(font.pixelSize() * FONT_FACTOR))
         app.setFont(font)
         _keyboard = install_keyboard(app, skip=_in_webview)
-        app._kioku_touch = (touch.DragScroll(_drag_scrolls, slop=10), touch.FitToScreen())
+        # the display sends touches as a mouse
+        touchscroll.set_mouse_is_touch(True)
+        app._kioku_touch = (touch.DragScroll(_drag_scrolls, slop=10), _ListTouch(), touch.FitToScreen())
         for f in app._kioku_touch:
             app.installEventFilter(f)
 
     gui_hooks.main_window_did_init.append(connect_focus)
+    gui_hooks.browser_will_show.append(lambda browser: touchscroll.fit_rows(browser.form.tableView))

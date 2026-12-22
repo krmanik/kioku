@@ -90,3 +90,54 @@ def test_ios_main_window_keeps_webkits_handling(ios_keyboard, monkeypatch) -> No
     mw.setGeometry(0, 0, 430, 932)
     monkeypatch.setattr(aqt, "mw", mw, raising=False)
     assert windows.keyboard_overlap(mw) == 0
+
+
+def test_ios_keyboard_doesnt_grow_a_window_past_the_screen(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    # TestFlight (iPad landscape): after a field of the filtered deck
+    # dialog had the keyboard, the dialog's buttons were gone. Its layout
+    # made the window's minimum height its contents plus the margins, the
+    # keyboard's included, which is more than a landscape iPad's height:
+    # Qt grew the window past the screen's bottom and it stayed that tall.
+    # The keyboard's margin now leaves the contents their minimum height.
+    import aqt
+    from aqt.qt import QDialog, QDialogButtonBox, QMargins, QVBoxLayout
+
+    screen = QRect(0, 0, 1194, 834)  # iPad Pro 11-inch, landscape
+    frame = {"rect": None}
+    monkeypatch.setattr(windows.sys, "platform", "ios")
+    monkeypatch.setattr(windows, "_available", lambda: QRect(screen))
+    monkeypatch.setattr(windows, "_screen_available", lambda: QRect(screen))
+    monkeypatch.setattr(windows, "_safe_area", lambda w: QMargins(0, 24, 0, 20))
+    monkeypatch.setattr(windows, "_platform_keyboard", lambda: frame["rect"])
+    monkeypatch.setattr(aqt, "mw", QWidget(), raising=False)
+    manager = windows.WindowManager(app)
+    try:
+        w = QDialog()
+        layout = QVBoxLayout(w)
+        parts = []
+        for _ in range(5):
+            part = QWidget()
+            part.setMinimumHeight(120)
+            layout.addWidget(part)
+            parts.append(part)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok, w)
+        layout.addWidget(buttons)
+        w.show()
+        app.processEvents()
+        assert w.size() == screen.size()
+        frame["rect"] = (0.0, 480.0, 1194.0, 354.0)  # the keyboard opens
+        manager._keyboard_changed()
+        app.processEvents()
+        assert w.height() <= screen.height()
+        assert all(part.height() >= 120 for part in parts)  # not squeezed
+        assert w.contentsMargins().bottom() > 20  # above the keyboard as far as they can
+        frame["rect"] = None  # and closes
+        manager._keyboard_changed()
+        app.processEvents()
+        assert w.size() == screen.size()
+        assert buttons.geometry().bottom() < screen.height()
+    finally:
+        app.removeEventFilter(manager)
+        for top in QApplication.topLevelWidgets():
+            top.close()
+        manager.deleteLater()

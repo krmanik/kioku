@@ -71,6 +71,7 @@ def apply() -> None:
     _patch_screen_edges()
     _patch_hide_bars()
     _patch_ankidroid_functions()
+    _patch_pinch_zoom()
     _patch_review_redraw()
     _patch_menu_row_property()
     _patch_native_menu_bar()
@@ -584,6 +585,34 @@ def _patch_ankidroid_functions() -> None:
     from . import ankidroidjs
 
     ankidroidjs.apply()
+
+
+def _patch_pinch_zoom() -> None:
+    """GitHub issue #44: the main window's page (cards, the deck list)
+    zooms with two fingers on Android too, as in AnkiDroid's card viewer.
+    Android's WebView zooms only with its built-in zoom on (set_pinch_zoom);
+    WKWebView always does. The top and bottom bars stay as they are.
+    A zoom lasts from card to card and ends with the screen: Android's
+    WebView kept it when the page changed, so a card zoomed in left the
+    deck list zoomed in."""
+    import aqt
+    from aqt import gui_hooks
+
+    def native() -> object:
+        return getattr(aqt.mw.web.page(), "_web", None)
+
+    def setup() -> None:
+        enable = getattr(native(), "set_pinch_zoom", None)
+        if enable is not None:
+            enable(True)
+
+    def reset(new_state: str, old_state: str) -> None:
+        reset_zoom = getattr(native(), "reset_zoom", None)
+        if reset_zoom is not None and new_state != old_state:
+            reset_zoom()
+
+    gui_hooks.main_window_did_init.append(setup)
+    gui_hooks.state_did_change.append(reset)
 
 
 def _patch_review_redraw() -> None:

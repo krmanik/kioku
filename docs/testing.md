@@ -1587,3 +1587,29 @@ RWKV-Curve, RWKV-Instant). Emulator `Kioku_API33`, next to the regular app.
 
 Not run: the M30s or any phone, iOS, AnkiWeb sync with the fork, memory with
 a large collection.
+
+## Finger scrolling in lists, light flash, picker crash (2026-12-22, issue #45, TestFlight)
+
+iPhone 17 Pro Max simulator, iOS 27.1, dev build; touches sent to Qt's
+UIKit view.
+
+| Test | Result |
+| --- | --- |
+| Browse's table: tap selects one row; 300-row list: a 190 px drag scrolls 190 px and selects nothing, hold and drag selects 4 rows (`browse-scroll`) | ✅ |
+| Dark mode, finished deck opened 4 times, screen recorded, page area's brightness per frame: before | ❌ about 7 light frames (243 of 255) each time |
+| The same with `NIGHT_PAGE`; a deck with cards due | ✅ no light frame |
+| Combo box list, Cancel and Done tapped twice (`picker-double-tap`), build without the patch | ❌ crash at address 0 below `sendAction:to:from:forEvent:`, as in the report |
+| The same with `qios-picker-dismissed.patch` | ✅ |
+| Full in-app suite + crash sweep | ✅ 22/22 windows; 68 passed, 8 skipped, `filtered-deck-keyboard` failed: it expected a window wider than any iPhone (test fixed, passes) |
+| Host tests (`shared/tests/run.sh`) | ✅ 413 passed |
+| Android 13 emulator, Browse with 120 cards, real touches (`input swipe`): slow drag, flick (goes on after the finger lifts), tap, hold | ✅ scrolls with the selection unchanged; tap selects; hold opens the card menu |
+| Android emulator full suite + crash sweep | ✅ 69 passed, 8 skipped, 22/22 windows |
+| Web version, headless Chrome at phone size, Browse with 60 cards, touch events: 200 px drag, tap | ✅ scrolls 271 px (goes on after the lift), nothing selected; tap selects that row |
+| Termux: `ankidesk_mobile.setup()` with a list on the Mac: drag, tap | ✅ scrolls 200 px, nothing selected; tap selects |
+| Other lists (combo box list, check boxes, double tap, rows moved by dragging, list hidden during a touch), host tests | ✅ |
+| Termux runtime (`build_bootstrap.sh` steps, run on the Mac) with imlib2 1.13.0 | ❌ `libraw.so` unresolved; ✅ without its RAW loader |
+| AnkiConnect's socket dead (`test_battery.py`): before / after the fix | ❌ 134 errors in under a second / ✅ listens again, answers |
+| Host tests | ✅ 420 passed |
+
+Not run: the touch tests and AnkiConnect after a suspend on a phone or iPad,
+and the Termux app on a device.

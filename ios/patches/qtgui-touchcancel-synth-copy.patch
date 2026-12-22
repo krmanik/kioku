@@ -1,0 +1,32 @@
+diff --git a/src/gui/kernel/qguiapplication.cpp b/src/gui/kernel/qguiapplication.cpp
+index 718772f0..d32a0742 100644
+--- a/src/gui/kernel/qguiapplication.cpp
++++ b/src/gui/kernel/qguiapplication.cpp
+@@ -3152,8 +3152,17 @@ void QGuiApplicationPrivate::processTouchEvent(QWindowSystemInterfacePrivate::To
+             QGuiApplication::sendSpontaneousEvent(w, &touchEvent);
+ 
+         if (!guiAppPrivate->synthesizedMousePoints.isEmpty() && !e->synthetic()) {
+-            for (QHash<QWindow *, SynthesizedMouseData>::const_iterator synthIt = guiAppPrivate->synthesizedMousePoints.constBegin(),
+-                 synthItEnd = guiAppPrivate->synthesizedMousePoints.constEnd(); synthIt != synthItEnd; ++synthIt) {
++            // processMouseEvent() delivers the release to the application. If
++            // that clicks a button whose slot runs a nested event loop (a
++            // dialog's exec()), touches in that loop insert into and clear
++            // synthesizedMousePoints, which frees the data an iterator over
++            // the member would step through next. Take the points out of the
++            // member first and iterate them; points added meanwhile belong to
++            // newer touch sequences and stay.
++            const QHash<QWindow *, SynthesizedMouseData> synthesized =
++                std::exchange(guiAppPrivate->synthesizedMousePoints, {});
++            for (QHash<QWindow *, SynthesizedMouseData>::const_iterator synthIt = synthesized.constBegin(),
++                 synthItEnd = synthesized.constEnd(); synthIt != synthItEnd; ++synthIt) {
+                 if (!synthIt->window)
+                     continue;
+                 QWindowSystemInterfacePrivate::MouseEvent fake(synthIt->window.data(),
+@@ -3170,7 +3179,6 @@ void QGuiApplicationPrivate::processTouchEvent(QWindowSystemInterfacePrivate::To
+                 fake.flags |= QWindowSystemInterfacePrivate::WindowSystemEvent::Synthetic;
+                 processMouseEvent(&fake);
+             }
+-            guiAppPrivate->synthesizedMousePoints.clear();
+         }
+         guiAppPrivate->lastTouchType = e->touchType;
+         return;

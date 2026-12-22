@@ -3,6 +3,12 @@ second for as long as the app runs, even with no other app talking to it. On
 a phone that keeps the CPU from idling. Here its timer only runs while it has
 clients; a socket notifier on the listening socket starts it again when the
 next connection arrives.
+
+iOS also reclaims the listening socket of an app it suspends. That socket
+then reports a waiting connection for ever, but accept() has none (EAGAIN):
+the notifier fired without a pause, each time with an error in the log, and
+other apps got no answer until Kioku was restarted. AnkiConnect listens
+again when that happens.
 """
 
 from __future__ import annotations
@@ -12,11 +18,15 @@ import sys
 from typing import Any
 
 from aqt import gui_hooks
-from aqt.qt import QSocketNotifier
+from aqt.qt import QSocketNotifier, QTimer
 
 logger = logging.getLogger("kioku.ankiconnect")
 
 MODULE = "2055492159"
+
+# wait before listening again after the socket died, and after that failed
+RELISTEN_MS = 200
+RETRY_MS = 5000
 
 
 def install() -> None:
@@ -32,7 +42,9 @@ def _attach() -> None:
         return
     if getattr(timer, "_kioku_idle", False):
         return
-    if not all(hasattr(x, a) for x, a in ((ac, "advance"), (server, "clients"), (server, "listen"))):
+    needed = [(ac, "advance")]
+    needed += [(server, a) for a in ("clients", "listen", "close", "acceptClients")]
+    if not all(hasattr(x, a) for x, a in needed):
         logger.info("unknown AnkiConnect version, polling left as is")
         return
     try:
@@ -45,6 +57,7 @@ class _Idle:
     def __init__(self, ac: Any, server: Any, timer: Any) -> None:
         self.ac, self.server, self.timer = ac, server, timer
         self.notifier: QSocketNotifier | None = None
+        self.failures = 0
         timer._kioku_idle = self
         # runs after AnkiConnect's own advance (connected before)
         timer.timeout.connect(self._after_tick)
@@ -56,14 +69,52 @@ class _Idle:
             return result
 
         server.listen = relisten
+        accept = server.acceptClients
+
+        def accept_clients() -> None:
+            try:
+                accept()
+            except OSError as exc:
+                self._accept_failed(exc)
+            else:
+                self.failures = 0
+
+        server.acceptClients = accept_clients
         self._watch()
         self._after_tick()
 
-    def _watch(self) -> None:
+    def _accept_failed(self, exc: OSError) -> None:
+        self.failures += 1
+        if self.failures < 2:
+            # a client that hung up before it was accepted
+            return
+        logger.warning("AnkiConnect's socket is dead (%s), listening again", exc)
+        self.failures = 0
+        self._unwatch()
+        self.server.close()
+        self.timer.stop()
+        QTimer.singleShot(RELISTEN_MS, self._listen_again)
+
+    def _listen_again(self) -> None:
+        if self.server.sock is not None:
+            return
+        try:
+            self.server.listen()
+        except OSError as exc:
+            logger.warning("AnkiConnect cannot listen: %s", exc)
+            self.server.close()
+            QTimer.singleShot(RETRY_MS, self._listen_again)
+            return
+        self._after_tick()
+
+    def _unwatch(self) -> None:
         if self.notifier is not None:
             self.notifier.setEnabled(False)
             self.notifier.deleteLater()
             self.notifier = None
+
+    def _watch(self) -> None:
+        self._unwatch()
         sock = self.server.sock
         if sock is None:
             # closed: poll as AnkiConnect does until it listens again

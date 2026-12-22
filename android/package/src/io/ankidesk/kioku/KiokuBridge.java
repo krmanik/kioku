@@ -179,6 +179,19 @@ public class KiokuBridge {
 
     private static Object dispatch(String method, JSONObject a) throws Exception {
         switch (method) {
+            case "webview.pinchZoom":
+                // two-finger zoom (GitHub issue #44), as AnkiDroid's card
+                // viewer; without "on" only reports it
+                return onUiThread(() -> {
+                    WebSettings s = page(a).view.getSettings();
+                    if (a.has("on")) {
+                        boolean on = a.getBoolean("on");
+                        s.setSupportZoom(on);
+                        s.setBuiltInZoomControls(on);
+                        s.setDisplayZoomControls(false);
+                    }
+                    return s.getBuiltInZoomControls();
+                });
             case "webview.create": {
                 int id = a.getInt("id");
                 onUiThread(() -> pages.put(id, new Page(id)));
@@ -357,6 +370,11 @@ public class KiokuBridge {
                 break;
             case "webview.touchable":
                 pagesTouchable = a.getBoolean("on");
+                break;
+            case "webview.resetZoom":
+                // back to the page's own scale: zoomBy clamps to it (and takes
+                // a factor above 0.01 only)
+                page(a).view.zoomBy(0.02f);
                 break;
             case "webview.keyboardInsets": {
                 Page p = page(a);

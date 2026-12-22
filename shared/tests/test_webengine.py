@@ -740,3 +740,19 @@ def test_custom_elements_script_is_installed(platform) -> None:
     page._web.set_user_scripts = installed.extend
     page.setHtml("<p>x</p>")
     assert (webscripts.CUSTOM_ELEMENTS, webscripts.AT_DOCUMENT_START, True) in installed
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+@pytest.mark.parametrize("hash,classes", [("#night", ["night-mode"]), ("", []), ("#nightly", [])])
+def test_anki_pages_are_dark_before_their_scripts_load(hash: str, classes: list[str]) -> None:
+    """Issue #45: opening a finished deck flashed light in dark mode."""
+    js = """
+const classes = [], attrs = {};
+global.location = {hash: %r};
+global.document = {documentElement: {
+    classList: {add: c => classes.push(c)}, setAttribute: (k, v) => { attrs[k] = v; }}};
+%s
+console.log(JSON.stringify([classes, attrs]));
+""" % (hash, webscripts.NIGHT_PAGE)
+    out = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout
+    assert json.loads(out) == [classes, {"data-bs-theme": "dark"} if classes else {}]
