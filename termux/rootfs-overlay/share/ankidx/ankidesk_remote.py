@@ -295,9 +295,13 @@ def tracked_pid(name: str) -> int | None:
     except (OSError, ValueError):
         return None
     args = _cmdline(pid)
-    if not args or exe not in " ".join(args):
-        return None
-    return pid
+    if not args:
+        # A program we just started has no arguments in /proc for a moment (up
+        # to some ms), while the kernel maps it. Taken for gone, the session
+        # failed now and then with "The remote screen (Xvfb) didn't start".
+        started = any(c.pid == pid and c.poll() is None for c in _children[:])
+        return pid if started else None
+    return pid if exe in " ".join(args) else None
 
 
 def stop_process(name: str, seconds: float = 5) -> None:

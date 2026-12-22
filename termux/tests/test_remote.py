@@ -451,6 +451,20 @@ class RemoteTest(unittest.TestCase):
         self._wait_anki(":0")
         self.assertFalse(self.r.is_active())
 
+    def test_a_program_just_started_counts_as_running(self) -> None:
+        # /proc has no arguments for it until the kernel has mapped it
+        cmdline = self.r._cmdline
+        pid = self.r.spawn("probe", ["/system/bin/sleep", "30"])
+        self.r._cmdline = lambda _pid: []
+        try:
+            self.assertEqual(self.r.tracked_pid("probe"), pid)
+            os.kill(pid, signal.SIGKILL)
+            time.sleep(0.3)
+            self.assertIsNone(self.r.tracked_pid("probe"))  # a zombie has none either
+        finally:
+            self.r._cmdline = cmdline
+            self.r.stop_process("probe")
+
     def test_x11vnc_runs_without_shared_memory(self) -> None:
         self.r.start()
         self.assertIn("-noshm", self._read("vnc.args"))

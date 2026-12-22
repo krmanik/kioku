@@ -36,6 +36,8 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
   stays from card to card and ends when you leave the review.
 - iPhone, iPad, Android: a card template or add-on page that sends
   something to Anki the moment it opens no longer has it lost.
+- Termux: starting the remote desktop no longer fails now and then with
+  "The remote screen (Xvfb) didn't start".
 
 ## 0.2.14
 
