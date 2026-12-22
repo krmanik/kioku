@@ -223,7 +223,9 @@ if REMOTE:
 else:
     ankidesk_mobile.setup()
     # add-ons' side docks under the main view on the phone's narrow screen
-    from kioku import maindocks
+    # (touchscroll: imported by ankidesk_mobile; named here for
+    # tools/kioku_modules.py)
+    from kioku import maindocks, touchscroll  # noqa: F401
 
     maindocks.install()
 gui_hooks.main_window_did_init.append(signal_ready)

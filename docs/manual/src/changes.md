@@ -4,6 +4,11 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
 ## Next release
 
+- Browse and all other lists scroll with a finger as in other phone apps:
+  a drag scrolls smoothly and no longer selects the rows it passes, a tap
+  selects. Hold a row and drag to select several; hold and let go for its
+  menu. Rows in Browse are taller, easier to tap. On iPhone, iPad and
+  Android, in the web version and in the Termux app.
 - iPad, iPhone: fixed a crash when iOS cancelled a touch (for example
   with a system gesture) on a button that opens a dialog, and the dialog
   was then tapped.

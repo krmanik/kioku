@@ -30,6 +30,7 @@ from PyQt6.QtCore import QEvent, QMargins, QObject, QRect, QRectF, QSignalBlocke
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtWidgets import (
     QApplication,
+    QAbstractItemView,
     QAbstractScrollArea,
     QBoxLayout,
     QAbstractSpinBox,
@@ -52,6 +53,8 @@ from PyQt6.QtWidgets import (
     QTabWidget,
     QWidget,
 )
+
+from kioku import touchscroll
 
 BAR_HEIGHT = 44
 BAR_PROPERTY = "kiokuTitleBar"
@@ -707,6 +710,8 @@ class WindowManager(QObject):
         if evt is None or not isinstance(obj, QWidget):
             return False
         kind = evt.type()
+        if kind == QEvent.Type.Show and isinstance(obj, QAbstractItemView):
+            touchscroll.adopt(obj)
         if kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
             if evt.key() == Qt.Key.Key_Back:  # type: ignore[attr-defined]
                 # Android's Back: unhandled, it finishes the activity and
@@ -949,6 +954,7 @@ def adapt_browser(browser: Any, bar: TitleBar) -> None:
             )
 
     bar.add_action(tr.browsing_sidebar(), toggle)
+    touchscroll.fit_rows(browser.form.tableView)
     # the sidebar's edge (a few px wide) was too thin to drag with a finger
     browser.setStyleSheet(
         browser.styleSheet() + " QMainWindow::separator { width: 16px; height: 16px; }"

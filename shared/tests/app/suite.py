@@ -1915,6 +1915,128 @@ def t_touch_cancel_dialog():
     return "cancel's release opened a dialog, tapped in it; no crash"
 
 
+class _Finger:
+    """A finger on a widget: UIKit touches on iOS; elsewhere the mouse events
+    Qt makes from a touch (they carry the touch screen as their device)."""
+
+    def __init__(self, widget) -> None:
+        self.widget = widget
+        self.at = None
+        self.touches = None
+
+    def _send(self, phase: str) -> None:
+        from aqt.qt import QEvent, QPoint, QPointF, Qt
+
+        point = QPoint(*self.at)
+        if sys.platform == "ios":
+            from rubicon.objc import ObjCClass, ObjCInstance, objc_id
+
+            window = self.widget.window()
+            pos = self.widget.mapTo(window, point)
+            if self.touches is None:
+                self.touch = _fake_touch(pos.x(), pos.y())
+                self.touches = ObjCClass("NSSet").setWithObject_(self.touch)
+            _FAKE_TOUCH["points"][self.touch.ptr.value] = (pos.x(), pos.y())
+            view = ObjCInstance(objc_id(int(window.winId())))
+            getattr(view, f"touches{phase}_withEvent_")(self.touches, None)
+            if phase == "Ended":
+                self.touches = None
+            return
+        from PyQt6.QtGui import QInputDevice, QMouseEvent, QPointingDevice
+
+        device = _FAKE_TOUCH.setdefault("device", QPointingDevice(
+            "kioku test", 4242, QInputDevice.DeviceType.TouchScreen,
+            QPointingDevice.PointerType.Finger, QInputDevice.Capability.Position, 1, 0))
+        kind = {"Began": QEvent.Type.MouseButtonPress, "Moved": QEvent.Type.MouseMove,
+                "Ended": QEvent.Type.MouseButtonRelease}[phase]
+        left, none = Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton
+        QApplication.sendEvent(self.widget, QMouseEvent(
+            kind, QPointF(point), QPointF(self.widget.mapToGlobal(point)),
+            none if phase == "Moved" else left, none if phase == "Ended" else left,
+            Qt.KeyboardModifier.NoModifier, device))
+
+    def down(self, x: int, y: int) -> None:
+        self.at = (x, y)
+        self._send("Began")
+
+    def move(self, x: int, y: int) -> None:
+        self.at = (x, y)
+        self._send("Moved")
+
+    def up(self) -> None:
+        self._send("Ended")
+
+
+def t_browse_scroll():
+    """A finger's drag in Browse scrolls and selects nothing (it selected
+    every row it passed), a tap selects a row, hold and drag a range."""
+    from aqt.qt import QStandardItem, QStandardItemModel, QTableView, QVBoxLayout, QDialog, QAbstractItemView
+
+    browser = aqt.dialogs.open("Browser", mw)
+    yield Until(lambda: windows_of("Browser"), 15, "Browse window")
+    browser.search_for(f"tag:{TAG}")
+    yield Until(lambda: browser.table.len() > 1, 15, "search results")
+    from kioku import touchscroll
+
+    table = browser.form.tableView
+    check(table.findChild(touchscroll.TouchScroll) is not None, "Browse's table has no finger scrolling")
+    check(table.rowHeight(0) >= touchscroll.ROW_HEIGHT, f"rows are {table.rowHeight(0)} px high")
+    yield 0.5
+    table.selectionModel().clearSelection()
+    finger = _Finger(table.viewport())
+    finger.down(40, table.rowHeight(0) + 8)
+    yield 0.1
+    finger.up()
+    yield 0.3
+    got = [i.row() for i in table.selectionModel().selectedRows()]
+    check(got == [1], f"a tap on row 1 selected {got}")
+    close_extra_windows()
+    yield Until(lambda: not windows_of("Browser"), 10, "Browse closed")
+
+    # a list longer than the screen (the test deck has a few notes only)
+    dialog = QDialog(mw)
+    dialog.setWindowTitle("Kioku list")
+    view = QTableView(dialog)
+    model = QStandardItemModel(300, 1, view)
+    for i in range(300):
+        model.setItem(i, 0, QStandardItem(f"row {i}"))
+    view.setModel(model)
+    view.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+    QVBoxLayout(dialog).addWidget(view)
+    dialog.show()
+    try:
+        yield Until(lambda: dialog.windowHandle() and dialog.windowHandle().isExposed(), 5, "list shown")
+        yield 0.5
+        selected = lambda: sorted(i.row() for i in view.selectionModel().selectedRows())
+        bar = view.verticalScrollBar()
+        finger = _Finger(view.viewport())
+        finger.down(60, 260)
+        for y in range(250, 50, -20):
+            yield 0.02
+            finger.move(60, y)
+        yield 0.1
+        dragged = bar.value()
+        finger.up()
+        yield 0.3
+        check(150 <= dragged <= 210, f"a 190 px drag scrolled {dragged} px")
+        check(selected() == [], f"a drag selected {selected()}")
+        yield 1.5
+        first = view.rowAt(20)
+        height = view.rowHeight(0)
+        finger.down(60, 20)
+        yield 0.8
+        for i in range(1, 7):
+            finger.move(60, 20 + i * height // 2)
+            yield 0.02
+        finger.up()
+        yield 0.3
+        check(selected() == list(range(first, first + 4)), f"hold and drag from {first} selected {selected()}")
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+    return f"tap selects, a drag scrolled {dragged} px and selected nothing, hold and drag 4 rows"
+
+
 def t_accessibility():
     """Issue #22: with an accessibility service on that is not a screen
     reader (password managers, Xiaomi's and Samsung's system services), Qt's
@@ -2177,6 +2299,7 @@ TESTS = [
     ("bottom-buttons", t_bottom_buttons),
     ("browse", t_browse),
     ("browse-columns", t_browse_columns),
+    ("browse-scroll", t_browse_scroll),
     ("numpad-done", t_numpad_done),
     ("study", t_study),
     ("review", t_review),
