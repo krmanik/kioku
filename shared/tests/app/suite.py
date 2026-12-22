@@ -648,8 +648,10 @@ def t_browse():
     # add the Add window over Browse: activeWindow() follows (26.09)
     mw.onAddCard()
     yield Until(lambda: windows_of("NewAddCards") or windows_of("AddCards"), 15, "Add window")
-    active = type(aqt.dialogs.activeWindow()).__name__
-    check(active in ("NewAddCards", "AddCards"), f"activeWindow() is {active}")
+    # it follows the keyboard focus, which reaches the new window a moment later
+    active = lambda: type(aqt.dialogs.activeWindow()).__name__  # noqa: E731
+    yield Until(lambda: active() in ("NewAddCards", "AddCards"), 10,
+                "activeWindow() is the Add window")
     close_extra_windows()
     yield Until(lambda: not windows_of("Browser"), 10, "Browse closed")
     return f"{rows} rows for tag:{TAG}, editor loads the selected note, Add over Browse is active"
@@ -2370,7 +2372,7 @@ def t_rwkv():
     a review with RWKV-Instant choosing the cards."""
     try:
         from aqt import rwkv_scheduler
-        from aqt.rwkv import models, runtime_state
+        from aqt.rwkv import models, runtime_state, settings
         from aqt.rwkv_model import RWKV_SIZE_MODELS
     except ImportError:
         raise Skip("regular Anki has no RWKV") from None
@@ -2390,14 +2392,21 @@ def t_rwkv():
     sub = decks.id(f"{DECK}::RWKV")
     preset = (next((c for c in decks.all_config() if c["name"] == "Kioku Test RWKV"), None)
               or decks.add_config("Kioku Test RWKV"))
-    preset["rwkvReviewEnabled"] = True  # RWKV-Curve
-    preset["rwkvReviewInstantOrderEnabled"] = True  # RWKV-Instant
+
+    def use_rwkv(curve: bool, instant: bool) -> None:
+        # where the fork's core keeps them (deckconfig/fork_fields.rs)
+        preset["jschoreels.rwkv"] = dict(
+            preset.get("jschoreels.rwkv") or {},
+            rwkv_review_enabled=curve, rwkv_review_instant_order_enabled=instant)
+        decks.update_config(preset)
+
     preset["new"]["perDay"] = 100
-    decks.update_config(preset)
+    use_rwkv(True, True)
     decks.set_config_id_for_deck_dict(decks.get(sub), preset["id"])
     preset = decks.config_dict_for_deck_id(sub)
-    check(preset["rwkvReviewEnabled"] and preset["rwkvReviewInstantOrderEnabled"],
-          "the preset didn't keep RWKV on")
+    check(settings._rwkv_review_config_enabled(preset)
+          and settings._rwkv_review_instant_order_enabled(preset),
+          f"the preset didn't keep RWKV on: {preset.get('jschoreels.rwkv')}")
     done: list = []
     try:
         for i in range(12):
@@ -2449,8 +2458,7 @@ def t_rwkv():
                 f"state built in {built:.1f} s, recall {recall}")
     finally:
         mw.moveToState("deckBrowser")
-        preset["rwkvReviewEnabled"] = preset["rwkvReviewInstantOrderEnabled"] = False
-        decks.update_config(preset)
+        use_rwkv(False, False)
         decks.select(deck_id())
 
 

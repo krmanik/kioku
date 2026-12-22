@@ -570,6 +570,8 @@ def test_anki_backup_drops_the_lock(droid, tmp_path) -> None:
     core does the same, so after one of its backups Kioku can open the
     collection while AnkiDroid still has it open. If this test fails, Anki
     fixed it: check AnkiDroid's core and revisit FOLDER_READY."""
+    if hasattr(anki._rsbridge, "RwkvInference"):
+        pytest.skip("Kioku RWKV's core also locks a cache database of its own; AnkiDroid's doesn't")
     path = str(droid / "collection.anki2")
     col = Collection(path)
     try:

@@ -10,7 +10,9 @@ Anki: [$anki_tag]($anki_repo/releases/tag/$anki_tag_url)
 ## Before you use it
 
 - **Back up first.** Sync the regular app or export your collection before you sync this one with the same AnkiWeb account.
-- RWKV and FSRS-7 are off until you choose them in Deck Options. Other Anki apps that sync the same collection keep scheduling with their own FSRS.
+- **If you use FSRS, this app schedules with FSRS-7 from the start**, with the fork's default parameters until you optimize the preset again. To keep your FSRS-6 parameters, choose FSRS-6 for the preset in Deck Options before you review. RWKV is off until you turn it on there.
+- The first time you use **Check Database** in this app, the next sync is a full one: sync before you run it, and choose **Upload to AnkiWeb** after it.
+- Other Anki apps that sync the same collection keep scheduling with their own FSRS.
 - RWKV replays your review history when it loads. With a large collection, choose the **Tiny** model.
 - The fork may ask you to donate your review history to its RWKV data campaign. That is the fork's campaign, not Kioku's, and it is optional.
 - Links to this app start with `kioku-rwkv://` instead of `kioku://`.

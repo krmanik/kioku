@@ -32,14 +32,22 @@ Docker version.
 **Make a backup first**: in Kioku, File › Create Backup, or export the
 collection. Then sync both apps with AnkiWeb as usual.
 
+**If you use FSRS, this app schedules with FSRS-7 from the start**, with the
+fork's default parameters until you optimize the preset again. To keep the
+FSRS-6 parameters you have, choose FSRS-6 for the preset in Deck Options
+before you review. RWKV is off until you turn it on.
+
+The first time you use **Check Database** in this app, the next sync is a
+full one. Sync before you run it, and choose **Upload to AnkiWeb** after it.
+
 Only this app and the fork's desktop version schedule with FSRS-7 and RWKV.
 Your other Anki apps show the due dates that were synced, and schedule the
 cards you answer there with their own scheduler.
 
 ## Turn on a scheduler
 
-In **Deck Options**, choose FSRS-7, RWKV-Curve or RWKV-Instant for the
-preset. What they do is in the fork's
+In **Deck Options**, choose RWKV-Curve, RWKV-Instant or an FSRS version for
+the preset. What they do is in the fork's
 [RWKV questions and answers](https://github.com/JSchoreels/anki/blob/main/RWKV_FAQ.md).
 
 RWKV learns from your review history. The first time, the app offers to
