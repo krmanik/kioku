@@ -621,7 +621,8 @@ def t_editor_keyboard_button():
         windows.WindowManager._bar(win).keyboard_button.click()
         yield Until(lambda: kioku_platform.keyboard_frame() is None, 5, "keyboard closed")
         yield Until(lambda: not button(), 5, "the keyboard button hidden")
-        check(not native.typing_focus(), "the field still takes typing")
+        # the page's blur comes a moment after the keyboard has gone
+        yield Until(lambda: not native.typing_focus(), 5, "the field stopped taking typing")
         text = yield kt(web, "html()")
         yield Js(web, "(function(){var i=document.createElement('input');i.type='number';"
                       "i.id='kiokuPad';i.inputMode='numeric';document.body.prepend(i);return 1;})()")
