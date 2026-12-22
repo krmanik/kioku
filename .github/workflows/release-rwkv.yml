@@ -1,0 +1,84 @@
+# Builds a release of Kioku RWKV, the separate app on the FSRS-7/RWKV fork of
+# Anki (shared/rwkv.env, issue #26), for Android and iOS.
+#
+# Push a tag like rwkv-v0.2.15: makes a draft prerelease for it, builds both
+# apps (android.yml, ios.yml with the flavor "rwkv") and attaches
+#   Kioku-RWKV-Android-0.2.15-arm64.apk
+#   Kioku-RWKV-iOS-0.2.15-unsigned.ipa
+# If a build fails, "Re-run failed jobs" here.
+#
+# The release stays a draft, visible to maintainers only: publishing it is a
+# decision for a person. The app contains the fork's RWKV models, which are
+# not under its code's license: aqt/rwkv_inference/WEIGHTS-NOTICE.md in the
+# fork asks for Anki's permission before an application ships them. Publish
+# with:  gh release edit rwkv-v0.2.15 --draft=false --prerelease
+#
+# It's a prerelease so that GitHub's "latest" (the README's links, AltStore's
+# source) stays the regular app. The Termux, web and desktop variants have no
+# RWKV build.
+name: Release Kioku RWKV
+
+on:
+  push:
+    tags: ["rwkv-v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "The release of $TAG exists already"
+            exit 0
+          fi
+          version=${TAG#rwkv-v}
+          python3 shared/tools/release_notes_rwkv.py --version "$version" \
+            --repo "$GITHUB_REPOSITORY" > notes.md
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --prerelease \
+            --verify-tag --title "Kioku RWKV $version (experimental)" --notes-file notes.md
+
+  android:
+    needs: draft
+    uses: ./.github/workflows/android.yml
+    with:
+      tag: ${{ github.ref_name }}
+      flavor: rwkv
+    secrets: inherit
+
+  ios:
+    needs: draft
+    uses: ./.github/workflows/ios.yml
+    with:
+      tag: ${{ github.ref_name }}
+      flavor: rwkv
+    secrets: inherit
+
+  check:
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Files of the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=${TAG#rwkv-v}
+          assets=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          echo "$assets"
+          for file in "Kioku-RWKV-Android-$version-arm64.apk" "Kioku-RWKV-iOS-$version-unsigned.ipa"; do
+            grep -qxF "$file" <<< "$assets" || { echo "::error::$file is missing"; exit 1; }
+          done
+          echo "::notice::$TAG is ready as a draft; publish it by hand (see release-rwkv.yml)"
