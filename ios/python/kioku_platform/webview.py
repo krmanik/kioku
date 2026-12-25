@@ -616,6 +616,27 @@ class WebView:
         if self.webview.respondsToSelector_(SEL("setUnderPageBackgroundColor:")):
             self.webview.setUnderPageBackgroundColor_(color)
 
+    def keep_scroll_in_range(self) -> None:
+        """Bring the page back if it is scrolled past its end or its start.
+        Showing the caret, WebKit scrolls the page by the size it had before
+        the keyboard shrank the view; if the view is tall again by then, the
+        offset stays, UIKit doesn't correct it (keyboard.update)."""
+        scroll = prop(self.webview, "scrollView")
+        if any(
+            send_message(scroll, state, restype=c_bool, argtypes=[])
+            for state in ("isTracking", "isDragging", "isDecelerating", "isZooming")
+        ):
+            return
+        offset = prop(scroll, "contentOffset")
+        # with WebKit's own room for the keyboard (the main window)
+        inset = prop(scroll, "adjustedContentInset")
+        first = -inset.top
+        content = prop(scroll, "contentSize").height + inset.bottom
+        last = max(first, content - prop(scroll, "bounds").size.height)
+        y = min(max(offset.y, first), last)
+        if abs(y - offset.y) >= 1:
+            scroll.setContentOffset_animated_(CGPoint(offset.x, y), False)
+
     def set_zoom(self, factor: float) -> None:
         """Zoom by the viewport's initial scale (see kioku.webscripts.ZOOM_JS): this page now,
         later pages from a user script."""

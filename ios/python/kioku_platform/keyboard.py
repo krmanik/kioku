@@ -25,12 +25,16 @@ HIDE = "UIKeyboardWillHideNotification"
 END_FRAME = "UIKeyboardFrameEndUserInfoKey"
 # UIUserInterfaceIdiom
 IDIOM_PHONE = 0
+# from the keyboard's last change until every page is in place: UIKit's
+# keyboard animation (250 ms, 500 at most) and WebKit's scrolling after it
+SETTLE_MS = 700
 
 # (x, y, width, height) in screen points, None while hidden
 _frame: tuple[float, float, float, float] | None = None
 _listeners: list[Callable[[], None]] = []
 _blocks: list[Any] = []
 _observers: list[Any] = []
+_timer: Any = None
 
 
 def frame() -> tuple[float, float, float, float] | None:
@@ -46,6 +50,30 @@ def update(name: str, end: tuple[float, float, float, float] | None) -> None:
             listener()
         except Exception:
             logger.exception("keyboard listener")
+    _check_scroll_later()
+
+
+def _settled() -> None:
+    for view in list(_views.values()):
+        if prop(view.webview, "window") is not None:
+            view.keep_scroll_in_range()
+
+
+def _check_scroll_later() -> None:
+    """Once the windows have their new size and WebKit has scrolled to the
+    caret: no page may stay scrolled out of its view. With a hardware keyboard
+    the keyboard's frame changes often (its bar comes and goes with the
+    focus), and the Edit window's page stayed scrolled up, its toolbar gone
+    and blank below (TestFlight, iPad)."""
+    global _timer
+    from PyQt6.QtCore import QTimer
+
+    if _timer is None:
+        _timer = QTimer()
+        _timer.setSingleShot(True)
+        _timer.setInterval(SETTLE_MS)
+        _timer.timeout.connect(_settled)
+    _timer.start()
 
 
 def _note(notification: Any) -> None:

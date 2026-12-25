@@ -68,6 +68,7 @@ removes it at the end:
 | editor-formatting | Add window: on a selection in a field, bold, italic, underline, superscript, subscript (on and off again), text colour, highlight, remove formatting, MathJax inline, cloze (Cloze note); underline at the caret, then a typed letter is underlined |
 | editor-caret | Add window: a field that gets the focus back without a tap (after the next field had it) keeps its caret, and a backward selection |
 | editor-keyboard-button | iPhone, Add window: no bar above the keyboard, Return makes a new line, the title bar's button closes the keyboard and keeps the text; a number field keeps the bar |
+| editor-scroll-reset | iOS, Add window: a page scrolled past its end comes back after the keyboard's frame changes |
 | deck-list | the deck list shows the deck |
 | deck-drag | a finger's hold on a deck's name starts no deck drag, a mouse's does |
 | event-nesting | iOS 27: UIKit's count of nested events is right again after 4 and 6 of them, with a reset in between |

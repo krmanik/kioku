@@ -585,6 +585,41 @@ def t_editor_keyboard_toolbar():
     return f"toolbar at {toolbar}, editor ends {bottom}, keyboard at {top:.0f}"
 
 
+def t_editor_scroll_reset():
+    """TestFlight (iPad16,6, 0.2.14, hardware keyboard): the Edit window's page
+    stayed scrolled up, its toolbar gone and blank below. WebKit had scrolled
+    the page to the caret by the size it had before the keyboard changed, and
+    nothing brought it back (keyboard._check_scroll_later). A hardware
+    keyboard's bar is reported here, then the page is scrolled past its end."""
+    if sys.platform != "ios":
+        raise Skip("WKWebView's scroll view")
+    from rubicon.objc import CGPoint
+
+    from kioku_platform import keyboard
+    from kioku_platform.webview import prop
+
+    win, web, chooser, first_notetype = yield from open_editor()
+    scroll = prop(web.page()._web.webview, "scrollView")
+    offset = lambda: round(prop(scroll, "contentOffset").y)  # noqa: E731
+    room = lambda: round(prop(scroll, "contentSize").height - prop(scroll, "bounds").size.height)  # noqa: E731
+    before = keyboard.frame()
+    try:
+        screen = win.screen().geometry()
+        bar = (0.0, float(screen.height() - 66), float(screen.width()), 66.0)
+        for name, frame in ((keyboard.CHANGE, bar), (keyboard.HIDE, None)):
+            keyboard.update(name, frame)
+            yield 0.3  # the view has its new size: WebKit scrolls after that
+            past = max(0, room()) + 300
+            scroll.setContentOffset_animated_(CGPoint(0, past), False)
+            check(offset() == past, f"the page is at {offset()}, wanted {past}")
+            yield Until(lambda: offset() <= max(0, room()), 3, f"the page back in its view ({name})")
+    finally:
+        keyboard.update(keyboard.CHANGE if before else keyboard.HIDE, before)
+    yield 1
+    yield from close_editor(win, web, chooser, first_notetype)
+    return "a page scrolled past its end comes back"
+
+
 def t_editor_keyboard_button():
     """GitHub issue #46 (iPhone): WebKit's bar (^ v and a check mark) above
     the keyboard took 68 points of the Add and Edit windows. It is gone, and
@@ -2844,6 +2879,7 @@ TESTS = [
     ("editor-caret", t_editor_caret),
     ("editor-keyboard-toolbar", t_editor_keyboard_toolbar),
     ("editor-keyboard-button", t_editor_keyboard_button),
+    ("editor-scroll-reset", t_editor_scroll_reset),
     ("deck-list", t_deck_browser),
     ("deck-drag", t_deck_drag),
     ("page-zoom", t_page_zoom),

@@ -11,6 +11,8 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 - iPhone, iPad: holding a deck's name and moving the finger no longer leaves a
   copy of the row over the deck list, or moves the deck into the one you tap
   next. A mouse or trackpad still drags decks.
+- iPad with a hardware keyboard: the page of the Edit window no longer stays
+  scrolled away, with its toolbar gone and a blank area below.
 - iPhone, Android: the keyboard for Custom Study's "Increase today's new card
   limit" and review limit has a minus key, to lower the limit.
 - Kioku RWKV: Show Answer and the answer buttons were cut off at the bottom
