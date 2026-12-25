@@ -761,6 +761,56 @@ def t_browse_columns():
     return f"{len(rows)} columns in View › Columns; {key} shown and hidden"
 
 
+def t_number_minus():
+    """TestFlight: Custom Study's "Increase today's new card limit by" takes
+    negative numbers, but the digits-only keyboard Qt asks for has no minus
+    key. Such fields get one that has it (windows._number_keyboard)."""
+    from aqt.customstudy import CustomStudy
+    from aqt.qt import QEvent, QInputMethodQueryEvent, QKeyEvent, Qt
+
+    H = Qt.InputMethodHint
+
+    def hints() -> int:
+        query = QInputMethodQueryEvent(Qt.InputMethodQuery.ImHints)
+        QApplication.sendEvent(spin, query)
+        value = query.value(Qt.InputMethodQuery.ImHints)
+        return int(getattr(value, "value", value))
+
+    col().decks.select(deck_id())
+    QTimer.singleShot(0, lambda: CustomStudy.fetch_data_and_show(mw))
+    yield Until(lambda: windows_of("CustomStudy"), 10, "Custom Study")
+    dialog = windows_of("CustomStudy")[0]
+    try:
+        form = dialog.form
+        spin = form.spin
+        form.radioNew.click()
+        spin.setFocus()
+        yield 0.3
+        signed = hints()
+        spin.selectAll()
+        for key, text in ((Qt.Key.Key_Minus, "-"), (Qt.Key.Key_5, "5")):
+            for kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+                QApplication.sendEvent(
+                    spin, QKeyEvent(kind, key, Qt.KeyboardModifier.NoModifier, text)
+                )
+        value = spin.value()
+        form.radioForgot.click()
+        form.radioForgot.setFocus()
+        yield 0.2
+        spin.setFocus()
+        yield 0.3
+        digits = hints()
+    finally:
+        dialog.reject()
+    yield Until(lambda: not windows_of("CustomStudy"), 10, "Custom Study closed")
+    check(signed & H.ImhFormattedNumbersOnly.value and not signed & H.ImhDigitsOnly.value,
+          f"new card limit: hints {signed:#x} have no minus key")
+    check(value == -5, f"typed -5, the field has {value}")
+    check(digits & H.ImhDigitsOnly.value and not digits & H.ImhFormattedNumbersOnly.value,
+          f"forgotten cards (1 to 30 days): hints {digits:#x} are not digits only")
+    return "a keyboard with minus for the new card limit, digits only for the days"
+
+
 def t_numpad_done():
     """iPhone: number fields (Custom Study's limit) show the number pad,
     which has no Return key and covered the dialog's OK: a Done bar above it
@@ -781,6 +831,8 @@ def t_numpad_done():
     yield Until(lambda: windows_of("CustomStudy"), 10, "Custom Study")
     dialog = windows_of("CustomStudy")[0]
     try:
+        # its number can't be negative (number-minus)
+        dialog.form.radioForgot.click()
         spin = dialog.form.spin
         spin.setFocus()
         yield 0.3
@@ -2654,6 +2706,7 @@ TESTS = [
     ("browse-columns", t_browse_columns),
     ("browse-scroll", t_browse_scroll),
     ("numpad-done", t_numpad_done),
+    ("number-minus", t_number_minus),
     ("study", t_study),
     ("review", t_review),
     ("undo", t_undo),

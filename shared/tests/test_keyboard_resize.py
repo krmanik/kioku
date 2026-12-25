@@ -242,6 +242,44 @@ def test_ios_keyboard_doesnt_grow_a_window_past_the_screen(monkeypatch) -> None:
         manager.deleteLater()
 
 
+def test_negative_numbers_get_a_keyboard_with_minus() -> None:
+    # Qt asks for a digits-only keyboard for every QSpinBox (Custom Study's
+    # new card limit takes negative numbers, TestFlight feedback)
+    from aqt.qt import QLineEdit, QSpinBox, Qt, QVBoxLayout
+
+    H = Qt.InputMethodHint
+    manager = windows.WindowManager(app)
+    w = QWidget()
+    try:
+        layout = QVBoxLayout(w)
+        other, spin = QLineEdit(), QSpinBox()
+        layout.addWidget(other)
+        layout.addWidget(spin)
+        w.show()
+        w.activateWindow()
+        app.processEvents()
+
+        def focused_hints(minimum: int):  # type: ignore[no-untyped-def]
+            other.setFocus()
+            spin.setMinimum(minimum)
+            spin.setFocus()
+            app.processEvents()
+            assert spin.hasFocus()
+            return spin.inputMethodHints()
+
+        assert focused_hints(0) == H.ImhDigitsOnly
+        assert focused_hints(-9999) == H.ImhFormattedNumbersOnly
+        assert focused_hints(1) == H.ImhDigitsOnly
+        # an add-on's own choice stays
+        spin.setInputMethodHints(H.ImhPreferNumbers)
+        assert focused_hints(-1) == H.ImhPreferNumbers
+        assert focused_hints(1) == H.ImhPreferNumbers
+    finally:
+        app.removeEventFilter(manager)
+        w.close()
+        manager.deleteLater()
+
+
 def test_no_webkit_call_that_ends_the_app() -> None:
     # WebKit ends the app (RELEASE_ASSERT) when these are called while it uses
     # asynchronous text interactions, on iOS 18 to 26.2 (0.2.15 crashed there

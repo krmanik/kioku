@@ -49,6 +49,7 @@ from PyQt6.QtWidgets import (
     QScroller,
     QScrollerProperties,
     QSizePolicy,
+    QSpinBox,
     QTabBar,
     QTabWidget,
     QWidget,
@@ -71,6 +72,8 @@ OWN_MARGINS = "kiokuMargins"
 SAFE_AREA_SCRIPT = "kioku-safe-area"
 SAFE_AREA_HOOKED = "kiokuSafeAreaHooked"
 SIDES = ("top", "right", "bottom", "left")
+# a number field _number_keyboard gave a keyboard with a minus key
+SIGNED_KEYBOARD = "kiokuSignedKeyboard"
 
 
 class KeyboardButton(QPushButton):
@@ -789,6 +792,8 @@ class WindowManager(QObject):
         kind = evt.type()
         if kind == QEvent.Type.Show and isinstance(obj, QAbstractItemView):
             touchscroll.adopt(obj)
+        if kind == QEvent.Type.FocusIn and isinstance(obj, QSpinBox):
+            _number_keyboard(obj)
         if kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
             if evt.key() == Qt.Key.Key_Back:  # type: ignore[attr-defined]
                 # Android's Back: unhandled, it finishes the activity and
@@ -1108,6 +1113,28 @@ def _back(w: QWidget) -> None:
     if name in profiles:
         mw.profileForm.profiles.setCurrentRow(profiles.index(name))
         mw.onOpenProfile()
+
+
+def _number_keyboard(spin: QSpinBox) -> None:
+    """Qt asks for a digits-only keyboard for every QSpinBox. It has no minus
+    key, so a number field that takes negative numbers (Custom Study's
+    "Increase today's new card limit by") couldn't be given one (TestFlight
+    feedback). The minimum can change while the dialog is open."""
+    digits = Qt.InputMethodHint.ImhDigitsOnly
+    signed = Qt.InputMethodHint.ImhFormattedNumbersOnly
+    hints = spin.inputMethodHints()
+    if spin.minimum() < 0:
+        if hints & digits:
+            spin.setInputMethodHints((hints & ~digits) | signed)
+            spin.setProperty(SIGNED_KEYBOARD, True)
+    elif spin.property(SIGNED_KEYBOARD):
+        spin.setInputMethodHints((hints & ~signed) | digits)
+        spin.setProperty(SIGNED_KEYBOARD, None)
+    im = QGuiApplication.inputMethod()
+    if im is not None and spin.inputMethodHints() != hints:
+        # the field a window opens with was asked before it got the focus:
+        # the iPhone's Done bar (kioku_platform.donebar) follows the hints
+        im.update(Qt.InputMethodQuery.ImHints | Qt.InputMethodQuery.ImPlatformData)
 
 
 class EnterKeyFilter(QObject):
