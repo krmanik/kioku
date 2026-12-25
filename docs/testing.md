@@ -1718,3 +1718,28 @@ Not run: an Android phone, an iPad, the web version.
 field (`adb shell input tap`) gives the right one.
 
 Not run: a real iPhone, iPad or Android phone, the web version.
+
+## Hardware keyboard, colour picker, deck drag (2026-12-26, TestFlight)
+
+| Check | Result |
+| --- | --- |
+| Without the fixes, simulator: `event-nesting`, `deck-drag`, `color-picker`, `editor-scroll-reset` | ❌ each fails |
+| iPhone Duo simulator, iOS 27.1, three dialogs opened from inside a UIKit event and closed at once, then a tap | without the fix the app quits in `-[UIApplication sendEvent:]`, as in the report; with it ✅ (2 runs) |
+| The same simulator, real touches (XCUITest): a deck's name held, finger moved, another deck tapped | without the fix the held deck becomes the other's subdeck or its row's copy stays; with it ✅ |
+| iPad Pro 11" simulator, iOS 26.4: arrows beside text and highlight colour with a mouse click and a tap, F8 on a hardware keyboard | ✅ the picker opens, the selected word gets the colour |
+| Full in-app suite + crash sweep, iPhone 16 Pro simulator, iOS 18.5 | ✅ 75 passed, 10 skipped, 22/22 windows |
+| The same, iPhone Duo simulator, iOS 27.1 | ✅ 76 passed, 9 skipped, 22/22 |
+| The same, iPad Pro 11" simulator, iOS 26.4 | 71 passed (`editor-keyboard-toolbar` on a second try, see below), 12 skipped, 22/22; `page-zoom` and `bar-sizes` fail, also without these changes (first run of the suite on an iPad), as does `filtered-deck-keyboard` in landscape |
+| The same, Android 13 emulator | 71 passed, 13 skipped, 22/22; `https` failed: the emulator had no internet |
+| Host tests | ✅ 456 passed |
+
+The scrolled away Edit page wasn't reproduced as it came about, only by
+setting the offset: 40 timings of typing against the keyboard's changes on iOS
+26.4 and 27.1 all settled by themselves.
+
+Typing keys from XCUITest leaves a simulator without its on-screen keyboard
+(`defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled
+-bool false` in the simulator brings it back); the keyboard tests fail until
+then.
+
+Not run: a real iPhone, iPad or Android phone, the web version.
