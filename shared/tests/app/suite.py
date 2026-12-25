@@ -519,6 +519,85 @@ def t_editor_formatting():
 t_editor_formatting.timeout = 90.0
 
 
+def t_color_picker():
+    """The arrows beside the editor's text and highlight colour buttons: their
+    <input type="color"> opened nothing on iOS, neither with a mouse nor a
+    finger nor F8 (webscripts.COLOR_INPUT). Qt's dialog opens, the page keeps
+    its selection, and the selected text gets the colour that was chosen."""
+    if not getattr(kioku_platform.WebView, "OPENS_COLOR_PICKER", False):
+        raise Skip("the system web view opens its own colour picker")
+    from kioku_platform.files import _top_view_controller
+    from kioku_platform.webview import prop as native
+    from rubicon.objc import ObjCClass
+
+    dialogs = lambda: windows_of("QColorDialog")  # noqa: E731
+    profile = mw.pm.profile
+    last = {k: profile[k] for k in ("lastTextColor", "lastHighlightColor") if k in profile}
+    win, web, chooser, first_notetype = yield from open_editor()
+    try:
+        for n, prop, color, rgb in [
+            (0, "color", (200, 30, 30), "rgb(200, 30, 30)"),
+            (1, "background-color", (30, 200, 50), "rgb(30, 200, 50)"),
+        ]:
+            for choose in (False, True):
+                yield kt(web, "set('hello world')")
+                yield 0.3
+                yield kt(web, "select(0, 5)")
+                yield 0.1
+                yield Js(web, f"document.querySelectorAll('input[type=color]')[{n}].click()")
+                yield Until(dialogs, 5, f"the colour dialog ({prop})")
+                yield Until(lambda: _top_view_controller().objc_class.name == "QIOSColorDialogController",
+                            5, f"the system's picker ({prop}, chosen: {choose})")
+                yield 0.7
+                # what the picker tells Qt: a colour was tapped, then the
+                # picker was closed
+                picker = _top_view_controller()
+                if choose:
+                    red, green, blue = (c / 255 for c in color)
+                    picker.setSelectedColor_(ObjCClass("UIColor").colorWithRed_green_blue_alpha_(red, green, blue, 1.0))
+                    picker.colorPickerViewControllerDidSelectColor_(picker)
+                    yield 0.1
+                picker.colorPickerViewControllerDidFinish_(picker)
+                yield Until(lambda: not dialogs(), 5, "colour dialog closed")
+                yield 0.7
+                state = (yield kt(web, "state()")) or {}
+                want = f'<span style="{prop}: {rgb};">hello</span> world' if choose else "hello world"
+                check(state.get("html") == want,
+                      f"{prop}, chosen: {choose}: field is {state.get('html')!r}, expected {want!r}")
+                check(state.get("selected") == "hello", f"{prop}: selection is {state.get('selected')!r}")
+    finally:
+        for dialog in dialogs():
+            dialog.reject()
+        for key in ("lastTextColor", "lastHighlightColor"):
+            profile.pop(key, None)
+        profile.update(last)
+    # clicked again while the picker slides away: the dialog without its picker
+    # blocked the app
+    def system():
+        top = _top_view_controller()
+        return top.objc_class.name == "QIOSColorDialogController" and not native(top, "isBeingDismissed")
+
+    click = "document.querySelectorAll('input[type=color]')[0].click()"
+    yield Js(web, click)
+    yield Until(lambda: dialogs() and system(), 5, "the system's picker")
+    yield 0.7
+    picker = _top_view_controller()
+    picker.colorPickerViewControllerDidFinish_(picker)
+    yield Js(web, click)
+    try:
+        yield Until(lambda: dialogs() and system(), 5, "the picker opened again")
+        yield 0.7
+        picker = _top_view_controller()
+        picker.colorPickerViewControllerDidFinish_(picker)
+        yield Until(lambda: not dialogs(), 5, "colour dialog closed")
+        yield 0.7
+    finally:
+        for dialog in dialogs():
+            dialog.reject()
+    yield from close_editor(win, web, chooser, first_notetype)
+    return "text and highlight colour chosen in the system's picker"
+
+
 def t_editor_caret():
     """The caret stays where it was when a field gets the focus back without
     a tap (Tab from the next field, back from a dialog). WebKit (iOS) empties
@@ -2876,6 +2955,7 @@ TESTS = [
     ("add", t_add_notes),
     ("add-window", t_add_window),
     ("editor-formatting", t_editor_formatting),
+    ("color-picker", t_color_picker),
     ("editor-caret", t_editor_caret),
     ("editor-keyboard-toolbar", t_editor_keyboard_toolbar),
     ("editor-keyboard-button", t_editor_keyboard_button),

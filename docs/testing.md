@@ -66,6 +66,7 @@ removes it at the end:
 | add | adds Basic and Cloze notes, one with a picture |
 | add-window | Add window: the note's text reaches the editor page, Add saves it to the deck, the editor clears; `activeWindow()` is Add |
 | editor-formatting | Add window: on a selection in a field, bold, italic, underline, superscript, subscript (on and off again), text colour, highlight, remove formatting, MathJax inline, cloze (Cloze note); underline at the caret, then a typed letter is underlined |
+| color-picker | iOS, Add window: a click on the text and highlight colour inputs opens the system's picker; the selected text gets the colour tapped there, and nothing changes if none was |
 | editor-caret | Add window: a field that gets the focus back without a tap (after the next field had it) keeps its caret, and a backward selection |
 | editor-keyboard-button | iPhone, Add window: no bar above the keyboard, Return makes a new line, the title bar's button closes the keyboard and keeps the text; a number field keeps the bar |
 | editor-scroll-reset | iOS, Add window: a page scrolled past its end comes back after the keyboard's frame changes |

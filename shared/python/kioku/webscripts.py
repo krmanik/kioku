@@ -355,6 +355,36 @@ DECK_DRAG = r"""
 })();
 """
 
+# WebKit on iOS opens an <input type="color">'s picker when the element gets
+# the focus, not when it is clicked. Anki's toolbar buttons keep the focus in
+# the field (mousedown prevented), so the arrows beside the text and highlight
+# colour buttons did nothing. With the input focused, WebKit's picker opened,
+# but the field had lost its focus by then and the colour was never applied.
+# So Kioku opens the picker (kioku.webengine _on_color) and the page's focus
+# and selection stay as they are. An input that does get the focus is
+# WebKit's.
+COLOR_INPUT = r"""
+(function () {
+    var input = null;
+    window.addEventListener("click", function (e) {
+        var t = e.composedPath()[0];
+        if (!t || t.nodeName !== "INPUT" || t.type !== "color" || t.disabled) return;
+        if (t.getRootNode().activeElement === t) return;
+        if (navigator.userActivation && !navigator.userActivation.isActive) return;
+        input = t;
+        window.__kiokuNative.send("color", t.value);
+    }, true);
+    window.__kiokuSetColor = function (value) {
+        var t = input;
+        input = null;
+        if (!t || !t.isConnected) return;
+        t.value = value;
+        t.dispatchEvent(new Event("input", {bubbles: true}));
+        t.dispatchEvent(new Event("change", {bubbles: true}));
+    };
+})();
+"""
+
 PHONE_CSS_ID = "kioku-phone"
 # add-on tables under the deck list (Anki Leaderboard: 7 columns that don't
 # wrap) widened the page, which then zoomed out to show them all: they scroll

@@ -83,6 +83,7 @@ CHANNEL_HANDLER = "kiokuChannel"
 CONSOLE_HANDLER = "kiokuConsole"
 SELECTION_HANDLER = "kiokuSelection"
 TAP_HANDLER = "kiokuTap"
+COLOR_HANDLER = "kiokuColor"
 
 def prop(obj: Any, name: str) -> Any:
     """Read an Objective-C property. Rubicon only treats a name as a property
@@ -202,6 +203,8 @@ class KiokuScriptHandler(NSObject):
             elif name == TAP_HANDLER:
                 tap = json.loads(text)
                 view.on_tap(tap["x"], tap["y"])
+            elif name == COLOR_HANDLER:
+                view.on_color(text)
         except Exception:
             logger.exception("script message %s", name)
 
@@ -388,13 +391,16 @@ class WebView:
     # a key no Qt shortcut took reaches the page as script-made events
     # (kioku.webengine QWebEngineView._key_as_script, keys.py)
     KEYS_AS_SCRIPT = True
+    # WebKit doesn't open a colour input's picker on a click
+    # (kioku.webscripts.COLOR_INPUT)
+    OPENS_COLOR_PICKER = True
 
     # defines window.__kiokuNative for kioku.webscripts.PRELUDE
     BRIDGE = (
         "window.__kiokuNative = {"
         "send: function (name, text) {"
         " var h = {console: 'kiokuConsole', selection: 'kiokuSelection',"
-        " tap: 'kiokuTap'}[name];"
+        " tap: 'kiokuTap', color: 'kiokuColor'}[name];"
         " window.webkit.messageHandlers[h].postMessage(text); },"
         "call: function (text) {"
         " return window.webkit.messageHandlers.kiokuChannel.postMessage(text); }"
@@ -434,6 +440,9 @@ class WebView:
         )
         self.controller.addScriptMessageHandler_name_(
             _script_handler, at(TAP_HANDLER)
+        )
+        self.controller.addScriptMessageHandler_name_(
+            _script_handler, at(COLOR_HANDLER)
         )
         webview = WKWebView.alloc().initWithFrame_configuration_(
             CGRect(CGPoint(0, 0), CGSize(100, 100)), config
@@ -637,6 +646,15 @@ class WebView:
         if abs(y - offset.y) >= 1:
             scroll.setContentOffset_animated_(CGPoint(offset.x, y), False)
 
+    @staticmethod
+    def showing_or_hiding() -> bool:
+        """Whether a system screen (the colour picker) is sliding in or out.
+        UIKit shows no other one meanwhile."""
+        from .files import _top_view_controller
+
+        top = _top_view_controller()
+        return bool(prop(top, "isBeingPresented") or prop(top, "isBeingDismissed"))
+
     def set_zoom(self, factor: float) -> None:
         """Zoom by the viewport's initial scale (see kioku.webscripts.ZOOM_JS): this page now,
         later pages from a user script."""
@@ -680,6 +698,7 @@ class WebView:
     def on_console(self, entry: dict) -> None: ...
     def on_selection(self, text: str) -> None: ...
     def on_tap(self, x: float, y: float) -> None: ...
+    def on_color(self, value: str) -> None: ...
     def on_form_bar(self) -> bool:
         """Whether WebKit shows its bar above the keyboard (formbar.py)."""
         return True

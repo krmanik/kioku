@@ -576,6 +576,7 @@ class QWebEnginePage(QObject, _Lenient):
         self._web = platform.WebView()
         self._last_load: tuple[str, dict[str, str]] | None = None
         self._retried = False
+        self._color_dialog: Any = None
         # (shown, requested) while load() runs: the platform views report the
         # requested URL at once, Qt only once the new page is there
         self._loading: tuple[QUrl, QUrl] | None = None
@@ -583,6 +584,7 @@ class QWebEnginePage(QObject, _Lenient):
         self._web.on_selection = self._on_selection  # type: ignore[method-assign]
         self._web.on_tap = self._on_tap  # type: ignore[method-assign]
         self._web.on_form_bar = self._on_form_bar  # type: ignore[method-assign]
+        self._web.on_color = self._on_color  # type: ignore[method-assign]
         self._web.on_pdf_finished = self.pdfPrintingFinished.emit  # type: ignore[method-assign]
         self._web.on_channel_call = self._on_channel_call  # type: ignore[method-assign]
         self._web.on_navigation = self._on_navigation  # type: ignore[method-assign]
@@ -651,6 +653,8 @@ class QWebEnginePage(QObject, _Lenient):
             (webscripts.DECK_DRAG, start, True),
             (webscripts.VIEWPORT, end, True),
         ]
+        if getattr(platform.WebView, "OPENS_COLOR_PICKER", False):
+            converted.append((webscripts.COLOR_INPUT, start, True))
         headers = self._profile._headers_for(_media_server_url(), api=True)
         if headers:
             converted.append((_auth_script(headers, _origin(_media_server_url())), start, True))
@@ -842,6 +846,38 @@ class QWebEnginePage(QObject, _Lenient):
         from . import windows
 
         return self._view is None or not windows.closes_keyboard(self._view.window())
+
+    def _on_color(self, value: str) -> None:
+        """A page's colour input was clicked (webscripts.COLOR_INPUT): Qt's
+        colour dialog, the system's own on iOS. The page gets the colour when
+        the dialog closes, if one was chosen."""
+        from PyQt6 import sip
+        from PyQt6.QtWidgets import QColorDialog
+
+        if self._color_dialog is not None:
+            return
+        if self._web.showing_or_hiding():
+            # UIKit would not show the picker while the one before it slides
+            # away, and Qt's dialog, without it, blocked the whole app
+            QTimer.singleShot(100, lambda: sip.isdeleted(self) or self._on_color(value))
+            return
+        dialog = QColorDialog(self._view.window() if self._view is not None else None)
+        start = QColor(value)
+        dialog.setCurrentColor(start)
+        chosen: list[QColor] = []
+
+        def finished(result: int) -> None:
+            self._color_dialog = None
+            dialog.deleteLater()
+            # closing iOS's picker, which has no Cancel, reports its colour once
+            # more, picked or not
+            if result and (len(chosen) > 1 or chosen and chosen[0].name() != start.name()):
+                self.runJavaScript(f"window.__kiokuSetColor({json.dumps(chosen[-1].name())})")
+
+        dialog.currentColorChanged.connect(chosen.append)
+        dialog.finished.connect(finished)
+        self._color_dialog = dialog
+        dialog.open()
 
     def _on_channel_call(
         self, obj: str, method: str, args: list, main_frame: bool = True
