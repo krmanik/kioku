@@ -95,6 +95,71 @@ __attribute__((constructor)) static void take_safe_mode_shortcut(void) {
                     "v@:@@@?");
 }
 
+// iOS 27 counts -[UIApplication sendEvent:] calls that haven't returned yet
+// (the 4-bit sendEventNestingLevel in UIApplication's flags) and stops the
+// app at the fifth. A dialog that a key opened runs its event loop (exec())
+// inside that call, and UIKit's own bookkeeping doesn't allow for it:
+// _drainPostSendEventBlocks, run after an event in the inner loop, finds the
+// count above 0 and sets it to 0. The outer calls still take their 1 off when
+// the dialogs close, 0 - 1 wraps round to 15 and with two of them to 14, and
+// the next touch looks like the fifteenth nested event. So each call puts the
+// count back to what it found, and enters with at most 3 (dialogs opened from
+// dialogs reach 5 by themselves).
+static struct {
+    ptrdiff_t offset;  // of the 64-bit word in UIApplication
+    int shift;
+} event_nesting;
+static void (*send_event)(id, SEL, UIEvent *);
+
+static unsigned get_event_nesting(id app) {
+    uint64_t word;
+    memcpy(&word, (char *)app + event_nesting.offset, sizeof word);
+    return (word >> event_nesting.shift) & 15;
+}
+
+static void set_event_nesting(id app, unsigned level) {
+    char *address = (char *)app + event_nesting.offset;
+    uint64_t word;
+    memcpy(&word, address, sizeof word);
+    word = (word & ~(15ULL << event_nesting.shift)) | ((uint64_t)level << event_nesting.shift);
+    memcpy(address, &word, sizeof word);
+}
+
+static void send_event_keeping_count(id app, SEL cmd, UIEvent *event) {
+    unsigned level = get_event_nesting(app);
+    if (level > 3) set_event_nesting(app, 3);
+    send_event(app, cmd, event);
+    set_event_nesting(app, level);
+}
+
+__attribute__((constructor)) static void keep_event_nesting_count(void) {
+    // The flags are one struct of bit-fields: {?="name"b1"name"b4...}.
+    // Without the counter (before iOS 27), or with anything unexpected in
+    // there, UIKit is left alone.
+    Ivar flags = class_getInstanceVariable([UIApplication class], "_applicationFlags");
+    const char *at = flags ? ivar_getTypeEncoding(flags) : NULL;
+    at = at ? strchr(at, '=') : NULL;
+    if (!at) return;
+    const char *field = "sendEventNestingLevel";
+    for (int bit = 0; *++at == '"';) {
+        const char *name = at + 1;
+        const char *end = strchr(name, '"');
+        if (!end || end[1] != 'b') return;
+        char *next;
+        long width = strtol(end + 2, &next, 10);
+        if ((size_t)(end - name) == strlen(field) && strncmp(name, field, end - name) == 0) {
+            if (width != 4 || bit % 64 > 60) return;
+            event_nesting = {ivar_getOffset(flags) + bit / 64 * 8, bit % 64};
+            Method method = class_getInstanceMethod([UIApplication class], @selector(sendEvent:));
+            send_event = (void (*)(id, SEL, UIEvent *))method_getImplementation(method);
+            method_setImplementation(method, (IMP)send_event_keeping_count);
+            return;
+        }
+        bit += (int)width;
+        at = next - 1;
+    }
+}
+
 int main(int argc, char *argv[]) {
     @autoreleasepool {
         struct rlimit limit;

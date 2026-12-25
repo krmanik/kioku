@@ -2110,6 +2110,91 @@ def _fake_touch(x: float, y: float):
     return touch
 
 
+_FAKE_EVENT: dict = {}
+
+
+def t_event_nesting():
+    """TestFlight (iPad14,8, 0.2.15): the app closed on a touch. iOS 27 counts
+    the UIApplication.sendEvent: calls that haven't returned and stops the app
+    at the fifth. A key that opens a dialog keeps its call open for as long
+    as the dialog is, UIKit sets the count to 0 meanwhile, and the calls'
+    returns then take it below 0 (15, 14, ...). ios/src/main.mm puts it back.
+    Here an event sends the next one while it is sent, four deep, and sets
+    the count to 0 as UIKit does; then six deep, which UIKit doesn't allow by
+    itself. Without the fix the app closes."""
+    if sys.platform != "ios":
+        raise Skip("UIKit events")
+    import ctypes
+    import re
+
+    from kioku_platform.webview import prop
+    from rubicon.objc import ObjCClass
+
+    lib = ctypes.CDLL("/usr/lib/libobjc.A.dylib")
+    for name, restype, argtypes in (
+        ("class_getInstanceVariable", ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_char_p]),
+        ("ivar_getOffset", ctypes.c_ssize_t, [ctypes.c_void_p]),
+        ("ivar_getTypeEncoding", ctypes.c_char_p, [ctypes.c_void_p]),
+        ("sel_registerName", ctypes.c_void_p, [ctypes.c_char_p]),
+        ("class_addMethod", ctypes.c_bool, [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p]),
+    ):
+        fn = getattr(lib, name)
+        fn.restype, fn.argtypes = restype, argtypes
+    UIApplication = ObjCClass("UIApplication")
+    app = prop(UIApplication, "sharedApplication")
+    ivar = lib.class_getInstanceVariable(UIApplication.ptr.value, b"_applicationFlags")
+    encoding = lib.ivar_getTypeEncoding(ivar).decode() if ivar else ""
+    bit = 0
+    for name, width in re.findall(r'"([^"]*)"b(\d+)', encoding):
+        if name == "sendEventNestingLevel":
+            break
+        bit += int(width)
+    else:
+        raise Skip("UIKit doesn't count nested events (before iOS 27)")
+    word = ctypes.c_uint64.from_address(app.ptr.value + lib.ivar_getOffset(ivar) + bit // 64 * 8)
+    shift = bit % 64
+
+    def level():
+        return word.value >> shift & 15
+
+    state = {"depth": 0, "deepest": 0, "left": 0, "reset": False}
+
+    def nested():
+        state["depth"] += 1
+        state["deepest"] = max(state["deepest"], state["depth"])
+        state["left"] -= 1
+        if state["left"] > 0:
+            app.sendEvent_(event)
+        elif state["reset"]:
+            word.value &= ~(15 << shift)
+        state["depth"] -= 1
+
+    if "event" not in _FAKE_EVENT:
+        class KiokuTestEvent(ObjCClass("UIEvent")):
+            pass
+
+        # sendEvent: asks the event for its _gsEvent after counting itself
+        # (added by hand: rubicon takes the name's _ for a colon)
+        def gs_event(this, cmd):
+            _FAKE_EVENT["nested"]()
+
+        method = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(gs_event)
+        lib.class_addMethod(KiokuTestEvent.ptr, lib.sel_registerName(b"_gsEvent"), method, b"^v@:")
+        _FAKE_EVENT["method"] = method  # must stay alive
+        _FAKE_EVENT["event"] = KiokuTestEvent.alloc().init()
+    _FAKE_EVENT["nested"] = nested
+    event = _FAKE_EVENT["event"]
+    # the suite's step may itself run inside an event
+    before = level()
+    for deep, reset in ((4, True), (4, True), (6, False)):
+        state.update(left=deep, deepest=0, reset=reset)
+        app.sendEvent_(event)
+        check(state["deepest"] == deep, f"{state['deepest']} nested events, not {deep}")
+        check(level() == before, f"UIKit's count is {level()} after {deep} nested events, was {before}")
+        yield 0.1
+    return f"count {before} after 4 and 6 nested events"
+
+
 def t_touch_cancel_dialog():
     """TestFlight (iPads, 3 reports): a crash in Qt's processTouchEvent.
     When UIKit cancels a touch, Qt sends a mouse release for each touch it
@@ -2740,6 +2825,7 @@ TESTS = [
     ("main-keyboard-bar", t_main_keyboard_bar),
     ("keyboard-window-size", t_keyboard_window_size),
     ("symbol-glyphs", t_symbol_glyphs),
+    ("event-nesting", t_event_nesting),
     ("touch-cancel-dialog", t_touch_cancel_dialog),
     ("picker-double-tap", t_picker_double_tap),
     ("accessibility", t_accessibility),
