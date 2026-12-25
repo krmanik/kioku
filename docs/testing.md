@@ -52,6 +52,11 @@ KIOKU_BUILD=1 shared/tools/test_all.sh    # build and install first
   [shared/tests/app/suite.py](../shared/tests/app/suite.py) inside the app
   and the crash sweep (`ios/tools/smoke.py`, every window once).
 
+Before a release, run `ios-sim` on the oldest iOS runtime installed as well as
+the newest (`KIOKU_SIM`), an iPhone each time. Kioku calls private methods of
+WebKit and UIKit, and what ends the app differs between iOS versions: 0.2.15
+passed on iOS 26.4 and 27 and crashed on 18 and 26.2.
+
 The in-app suite works in a deck "Kioku Test" in the open profile and
 removes it at the end:
 
@@ -1692,3 +1697,20 @@ a bar only with half the screen's height, and a zoomed page only with its own
 window.
 
 Not run: an Android phone, an iPad, the web version.
+
+## Keyboard crash and minus key (2026-12-25, TestFlight)
+
+| Check | Result |
+| --- | --- |
+| 0.2.15's code, iPhone 16 Pro simulator, iOS 18.5: `editor-keyboard-button` | ❌ the app quits in `-[WKContentView textInputTraits]`, as in the five TestFlight reports |
+| The fix, fresh build, iOS 18.5: full in-app suite + crash sweep | ✅ 72 passed, 9 skipped, 22/22 windows; after a last change to the minus key, its test and the three other keyboard tests again: ✅ |
+| The same, iPhone 17 Pro Max simulator, iOS 26.4 | ✅ 72 passed, 9 skipped, 22/22 |
+| The same, iPhone Duo simulator, iOS 27.1 | ✅ 72 passed, 9 skipped, 22/22 |
+| Android 13 emulator: the same | 70 passed, 10 skipped, 22/22; `https` failed: the emulator had no internet (the Mac's network was IPv6 only) |
+| Custom Study › Increase today's new card limit, keyboard on the screen | iOS 18.5 and 26.4: numbers and punctuation, with minus; Android 13, field tapped: number pad with minus |
+| Host tests | ✅ 456 passed |
+
+`QInputMethod.show()` from a script gave Android's letter keyboard; tapping the
+field (`adb shell input tap`) gives the right one.
+
+Not run: a real iPhone, iPad or Android phone, the web version.
