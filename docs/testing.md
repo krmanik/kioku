@@ -69,6 +69,7 @@ removes it at the end:
 | editor-caret | Add window: a field that gets the focus back without a tap (after the next field had it) keeps its caret, and a backward selection |
 | editor-keyboard-button | iPhone, Add window: no bar above the keyboard, Return makes a new line, the title bar's button closes the keyboard and keeps the text; a number field keeps the bar |
 | deck-list | the deck list shows the deck |
+| deck-drag | a finger's hold on a deck's name starts no deck drag, a mouse's does |
 | event-nesting | iOS 27: UIKit's count of nested events is right again after 4 and 6 of them, with a reset in between |
 | page-zoom | View › Zoom In three times (130%) makes the deck list's text 1.2x+ as tall on screen (CSS px × pinch scale × device pixels) with no sideways scroll, laid out for the view's width; Reset Zoom restores it |
 | bottom-buttons | on a touch screen the deck list's bottom bar buttons are at least 44px tall with 14px+ text, and the bar shows them whole |

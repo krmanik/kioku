@@ -8,6 +8,9 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
   Add or Edit window no longer closes the app. This was a bug in 0.2.15.
 - iPad with iOS 27: the app no longer closes on a tap after a dialog was opened
   from a hardware keyboard.
+- iPhone, iPad: holding a deck's name and moving the finger no longer leaves a
+  copy of the row over the deck list, or moves the deck into the one you tap
+  next. A mouse or trackpad still drags decks.
 - iPhone, Android: the keyboard for Custom Study's "Increase today's new card
   limit" and review limit has a minus key, to lower the limit.
 - Kioku RWKV: Show Answer and the answer buttons were cut off at the bottom

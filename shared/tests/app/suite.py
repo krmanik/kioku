@@ -1578,6 +1578,67 @@ def t_deck_browser():
     return "deck list shows the deck"
 
 
+DECK_DRAG_JS = """(() => {
+const rows = [...document.querySelectorAll('tr.deck')], from = rows[0], to = rows[rows.length - 1];
+const real = window.pycmd, sent = [];
+const at = r => { const b = r.getBoundingClientRect(); return {clientX: b.x + b.width / 2, clientY: b.y + b.height / 2}; };
+const fire = (cls, type, target, where, more) => target.dispatchEvent(new cls(type,
+    {bubbles: true, cancelable: true, button: 0, ...where, ...more}));
+const wait = ms => new Promise(done => setTimeout(done, ms));
+window.__kiokuDrag = null;
+(async () => {
+  const seen = {};
+  window.pycmd = c => { sent.push(c); };
+  try {
+    for (const type of ['touch', 'mouse']) {
+      const name = from.querySelector('a.deck');
+      fire(PointerEvent, 'pointerdown', name, at(from), {pointerType: type});
+      fire(MouseEvent, 'mousedown', name, at(from), {buttons: 1});
+      await wait(300);
+      fire(MouseEvent, 'mousemove', to, at(to), {buttons: 1});
+      await wait(50);
+      seen[type] = document.querySelectorAll('.ui-draggable-dragging').length;
+      // let go beside the list: nothing is moved
+      const beside = {clientX: -500, clientY: -500};
+      fire(MouseEvent, 'mousemove', document.body, beside, {buttons: 1});
+      fire(MouseEvent, 'mouseup', document.body, beside);
+      await wait(50);
+    }
+    seen.left = document.querySelectorAll('.ui-draggable-dragging').length;
+    seen.sent = sent;
+  } finally { window.pycmd = real; }
+  window.__kiokuDrag = seen;
+})();
+return rows.length;
+})()"""
+
+
+def t_deck_drag():
+    """TestFlight (iPhone15,4, 0.2.15): a see-through deck row stayed over the
+    deck list. Holding a deck's name gives the page a mousedown without a
+    mouseup, and jQuery UI took the next tap for the end of a drag: a stuck
+    copy of the row, or the held deck moved into the tapped one
+    (webscripts.DECK_DRAG). A mouse still drags decks."""
+    other = f"{DECK} 2"
+    did = mw.col.decks.id(other)
+    try:
+        mw.moveToState("deckBrowser")
+        yield Until(lambda: mw.state == "deckBrowser", 10, "deck list")
+        yield 1
+        rows = yield Js(mw.web, DECK_DRAG_JS)
+        check(rows and rows > 1, f"{rows} decks in the list")
+        yield 1.2
+        seen = yield Js(mw.web, "window.__kiokuDrag")
+        check(seen, "the page's script didn't finish")
+        check(seen["touch"] == 0, f"a finger started a deck drag: {seen}")
+        check(seen["mouse"] == 1, f"a mouse didn't start a deck drag: {seen}")
+        check(seen["left"] == 0 and not seen["sent"], f"after the drags: {seen}")
+    finally:
+        mw.col.decks.remove([did])
+        mw.deckBrowser.refresh()
+    return "a finger doesn't drag decks, a mouse does"
+
+
 def _deck_name_size() -> Js:
     """[on-screen height of the test deck's name, page width beyond the
     window]: CSS px times the pinch scale times device pixels, so text that
@@ -2784,6 +2845,7 @@ TESTS = [
     ("editor-keyboard-toolbar", t_editor_keyboard_toolbar),
     ("editor-keyboard-button", t_editor_keyboard_button),
     ("deck-list", t_deck_browser),
+    ("deck-drag", t_deck_drag),
     ("page-zoom", t_page_zoom),
     ("pinch-zoom", t_pinch_zoom),
     ("bottom-buttons", t_bottom_buttons),

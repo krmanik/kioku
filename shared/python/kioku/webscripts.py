@@ -335,6 +335,26 @@ NIGHT_PAGE = r"""
 })();
 """
 
+# Decks are dragged with jQuery UI, which goes by mouse events. Pages get those
+# from a finger only for a tap, all at once, and WebKit sends a mousedown of
+# its own when a deck's name (a link) is held. If the finger moved then, no
+# mouseup followed: the next tap, anywhere in the list, passed for the end of
+# a drag. It left a see-through copy of the row over the list, or made the
+# held deck a subdeck of the tapped one. So a finger's or Pencil's mousedown
+# doesn't reach jQuery UI; a mouse and a trackpad drag decks as before.
+DECK_DRAG = r"""
+(function () {
+    var type = "";
+    window.addEventListener("pointerdown", function (e) { type = e.pointerType; }, true);
+    window.addEventListener("mousedown", function (e) {
+        if (type !== "touch" && type !== "pen") return;
+        if (!e.target || !e.target.closest || !e.target.closest("tr.deck.ui-draggable")) return;
+        e.stopImmediatePropagation();
+        e.preventDefault();  // as jQuery UI does: no selection, no link dragged
+    }, true);
+})();
+"""
+
 PHONE_CSS_ID = "kioku-phone"
 # add-on tables under the deck list (Anki Leaderboard: 7 columns that don't
 # wrap) widened the page, which then zoomed out to show them all: they scroll
