@@ -240,3 +240,17 @@ def test_ios_keyboard_doesnt_grow_a_window_past_the_screen(monkeypatch) -> None:
         for top in QApplication.topLevelWidgets():
             top.close()
         manager.deleteLater()
+
+
+def test_no_webkit_call_that_ends_the_app() -> None:
+    # WebKit ends the app (RELEASE_ASSERT) when these are called while it uses
+    # asynchronous text interactions, on iOS 18 to 26.2 (0.2.15 crashed there
+    # when a field of the Add window was tapped)
+    import re
+    from pathlib import Path
+
+    folder = Path(__file__).parents[2] / "ios" / "python" / "kioku_platform"
+    sources = {p.name: p.read_text() for p in folder.glob("*.py")}
+    assert "formbar.py" in sources
+    for name, text in sources.items():
+        assert not re.search(r"""["']textInputTraits["']|\.textInputTraits\b""", text), name

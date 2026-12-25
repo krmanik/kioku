@@ -15,7 +15,7 @@ import logging
 from ctypes import c_long, c_void_p
 from typing import Any
 
-from rubicon.objc import ObjCInstance
+from rubicon.objc import SEL, ObjCInstance
 from rubicon.objc.runtime import objc_id, send_message
 
 from . import keys
@@ -23,12 +23,18 @@ from . import keys
 logger = logging.getLogger("kioku.formbar")
 
 GETTER = "inputAccessoryView"
+# Not textInputTraits: with asynchronous text interactions WebKit takes a call
+# of it as a bug and ends the app (RELEASE_ASSERT; seen on iOS 18.5, 18.7 and
+# 26.2, not on 26.4 and 27). Python can't catch that.
+TRAITS = "extendedTextInputTraits"
 # UIKeyboardType: NumberPad, PhonePad, DecimalPad, ASCIICapableNumberPad
 PADS = (4, 5, 8, 11)
 
 
 def _is_pad(content: Any) -> bool:
-    traits = send_message(content, "textInputTraits", restype=objc_id, argtypes=[])
+    if not content.respondsToSelector_(SEL(TRAITS)):
+        return True  # unknown: keep the bar
+    traits = send_message(content, TRAITS, restype=objc_id, argtypes=[])
     if not traits.value:
         return True  # unknown: keep the bar
     kind = send_message(ObjCInstance(traits), "keyboardType", restype=c_long, argtypes=[])

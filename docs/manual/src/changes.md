@@ -4,6 +4,8 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
 ## Next release
 
+- iPhone with an older iOS (18 and 26.2, for example): tapping a field in the
+  Add or Edit window no longer closes the app. This was a bug in 0.2.15.
 - Kioku RWKV: Show Answer and the answer buttons were cut off at the bottom
   of the review screen, with only their times or the card counts showing
   ([issue #26](https://github.com/krmanik/kioku/issues/26)).
