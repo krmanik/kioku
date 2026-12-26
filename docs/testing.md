@@ -1744,3 +1744,23 @@ Typing keys from XCUITest leaves a simulator without its on-screen keyboard
 then.
 
 Not run: a real iPhone, iPad or Android phone, the web version.
+
+## Music from other apps (2026-12-26, issue #47)
+
+A small app that loops a tone (category `Playback`, background audio) stood in
+for the music app and logged every second whether it still played.
+
+| Check | Result |
+| --- | --- |
+| iPhone 15 Pro Max, without the fix: Kioku starts, or speaks `{{tts}}`, while the tone plays | ❌ the tone is interrupted both times; with Settings opened instead of Kioku it goes on |
+| The same iPhone, fixed session code run in the app: session activated, `{{tts}}`, a wav file | ✅ the tone goes on through all three, each sound ends as before |
+| The same, `<audio>` in a web view (a card's own audio, Ogg files) | the tone is interrupted and told that it may go on 2 s later, when the sound ends; it goes on with `navigator.audioSession.type` `ambient` or `transient` |
+| In-app test `audio-mix`, iPhone 16 Pro simulator, iOS 18.5 | without the fix ❌ options 0; with it ✅ |
+| Full in-app suite + crash sweep, the same simulator | ✅ 76 passed, 10 skipped |
+| Host tests | ✅ 456 passed |
+
+The Simulator never interrupts another app's audio, so the tone check needs an
+iPhone.
+
+Not run: a build with the fix started on the iPhone, Spotify itself, the
+silent switch, Android.
