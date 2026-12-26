@@ -81,6 +81,12 @@ fields: Browse's search, prompts, the login.
 - **`{{tts}}` text-to-speech** uses the phone's voices: iOS's voices, and
   Android's text-to-speech engine (Settings › Text-to-speech on the phone).
   Install a voice for the language you need there.
+- **Music from other apps** (iPhone, iPad) goes on while Kioku plays card
+  audio or speaks. Two kinds of audio still pause it: Ogg and Opus files, and
+  an `<audio>` element in a card template. For your own templates,
+  `navigator.audioSession.type = "ambient"` in a script before the audio
+  plays lets the music go on, but the card is then silent while the phone is
+  in silent mode.
 
 ## In the background
 

@@ -2657,6 +2657,55 @@ def t_ankiweb_service():
     return f"start, start, stop at once: app alive, service stopped (API {api})"
 
 
+def t_audio_mix():
+    """Issue #47: card audio stopped the music of other apps, already when
+    Kioku started. The session has to let others play, as set at the start
+    and after a sound and a spoken line. Whether the music really goes on
+    shows only on an iPhone: the Simulator never interrupts another app."""
+    if sys.platform != "ios":
+        raise Skip(sys.platform)
+    import wave
+
+    from anki.sound import SoundOrVideoTag, TTSTag
+    from aqt.sound import av_player
+    from rubicon.objc import ObjCClass
+
+    from kioku_platform.webview import prop
+
+    session = prop(ObjCClass("AVAudioSession"), "sharedInstance")
+
+    def mixes(when: str) -> None:
+        category = str(prop(session, "category"))
+        options = int(prop(session, "categoryOptions"))
+        check(category == "AVAudioSessionCategoryPlayback" and options & 1,
+              f"{when}: {category}, options {options}")
+
+    mixes("before a sound")
+    path = os.path.join(WORK, "silence.wav")
+    with wave.open(path, "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(22050)
+        f.writeframes(bytes(22050))  # half a second
+    played = []
+    try:
+        for tag in (SoundOrVideoTag(filename=path),
+                    TTSTag(field_text="one", lang="en_US", voices=[], speed=1.0, other_args=[])):
+            what = type(tag).__name__
+            ranked = [(rank, p) for p in av_player.players
+                      if (rank := p.rank_for_tag(tag)) is not None]
+            if not ranked:
+                continue  # no English voice
+            done = []
+            max(ranked, key=lambda r: r[0])[1].play(tag, lambda: done.append(1))
+            yield Until(lambda: done, 15, f"{what} to end")
+            mixes(f"after {what}")
+            played.append(what)
+    finally:
+        os.unlink(path)
+    return f"mixes with other apps, after {' and '.join(played)} too"
+
+
 def t_microphone():
     """Issue #19: an add-on recording through AVAudioRecorder (rubicon-objc)
     needs NSMicrophoneUsageDescription, else iOS ends the app. Records a
@@ -2998,6 +3047,7 @@ TESTS = [
     ("sync-server", t_sync_server),
     ("python-packages", t_python_packages),
     ("programs", t_programs),
+    ("audio-mix", t_audio_mix),
     ("microphone", t_microphone),
     ("main-window-keyboard", t_main_window_keyboard),
     ("main-keyboard-bar", t_main_keyboard_bar),

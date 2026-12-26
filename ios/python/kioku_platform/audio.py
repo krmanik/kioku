@@ -27,6 +27,8 @@ AVAudioPlayer = ObjCClass("AVAudioPlayer")
 AVAudioSession = ObjCClass("AVAudioSession")
 NSURL = ObjCClass("NSURL")
 
+MIX_WITH_OTHERS = 0x1  # AVAudioSessionCategoryOptionMixWithOthers
+
 # an <audio> element that reports back once it has ended or failed
 _WEB_PAGE = """<!doctype html><audio id="a"></audio><script>
 var a = document.getElementById("a"), token = %d;
@@ -43,8 +45,11 @@ a.play().catch(done);
 def _activate_session() -> None:
     try:
         session = prop(AVAudioSession, "sharedInstance")
-        # play even with the ring/silent switch on, like other study apps
-        session.setCategory_error_(at("AVAudioSessionCategoryPlayback"), None)
+        # play even with the ring/silent switch on, like other study apps, and
+        # over the audio of other apps (music), as on the desktop: without the
+        # option iOS stops it as soon as the session is active, so at the start
+        session.setCategory_withOptions_error_(
+            at("AVAudioSessionCategoryPlayback"), MIX_WITH_OTHERS, None)
         session.setActive_error_(True, None)
     except Exception:
         logger.exception("audio session")

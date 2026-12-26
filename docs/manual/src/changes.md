@@ -4,6 +4,10 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 
 ## Next release
 
+- iPhone, iPad: music from other apps goes on while Kioku is open and plays
+  card audio or `{{tts}}`
+  ([issue #47](https://github.com/krmanik/kioku/issues/47)). See
+  [Sound and speech](using/native.md#sound-and-speech) for the exceptions.
 - iPhone with an older iOS (18 and 26.2, for example): tapping a field in the
   Add or Edit window no longer closes the app. This was a bug in 0.2.15.
 - iPad with iOS 27: the app no longer closes on a tap after a dialog was opened
