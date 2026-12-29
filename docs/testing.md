@@ -1785,3 +1785,24 @@ silent switch, Android.
 
 Not run: a real iPhone, iPad or Android phone, the web version, Termux, a
 real landscape iPad.
+
+## iPhone Storage in Settings with a big media folder (2026-12-29, TestFlight)
+
+iPhone 15 Pro Max, iOS 27.2.1, 31,392 media files in five profiles. Settings
+was opened on Kioku's storage page with `devicectl` (`--payload-url
+prefs:root=General&path=STORAGE_MGMT/io.ankidesk.kioku`), then Kioku brought
+to the front, and the phone's crash reports listed.
+
+| Check | Result |
+| --- | --- |
+| Before: files Settings lists for Kioku (its walk of Documents, run in the app) | 31,588, walked in 5.0 s |
+| Before: Settings on Kioku's storage page | ❌ ended by the watchdog, `Preferences-*.ips` with `0x8BADF00D` |
+| A build with the fix, started once | ✅ 200 files, 0.1 s; Kioku set the flag on all five media folders |
+| Settings on the same page after that, twice | ✅ keeps running, no new report |
+| Files app, iPhone 16 Pro simulator, iOS 18.5 | the hidden folder isn't listed; Tools › Media Folder opens it ✅ |
+| In-app test `media-folder-hidden`, the same simulator | with the flag removed ❌, with the fix ✅ |
+| Full in-app suite + crash sweep, the same simulator | 79 passed, 10 skipped, 22/22; the new test failed on a mistake in the test and passed after its fix |
+| Host tests | ✅ all passed |
+
+Not run: iOS 27.1 and iPad simulators, the in-app suite on the iPhone, Tools ›
+Media Folder on the iPhone, an iPad.
