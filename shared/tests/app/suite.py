@@ -2859,8 +2859,6 @@ def t_media_folder_hidden():
         check(os.path.exists(path) and name in os.listdir(media), "the media file isn't there")
     finally:
         os.unlink(path)
-    check(any(a.objectName() == "kiokuMediaFolder" for a in mw.form.menuTools.actions()),
-          "no Media Folder in Tools")
     return f"Settings lists {len(rows)} files, none of them media"
 
 

@@ -9,7 +9,8 @@ collection.media is three folders deep: 31,000 rows for 31,000 images. After
 
 It leaves out hidden folders, so the media folders get the hidden flag
 (chflags; names, paths and files stay as they are). The Files app then doesn't
-list them either, but opens them by their path: Tools › Media Folder."""
+list them either, but opens them by their path: Tools › Check Media › View
+Files."""
 
 from __future__ import annotations
 
@@ -48,19 +49,10 @@ def install() -> None:
         return
     import aqt
     from aqt import gui_hooks
-    from aqt.qt import QAction, qconnect
-    from aqt.utils import openFolder
 
     def hide_all() -> None:
         # a new profile's folders exist once it is open
         hide(aqt.mw.pm.base)
 
-    def setup() -> None:
-        action = QAction("Media Folder", aqt.mw)
-        action.setObjectName("kiokuMediaFolder")
-        qconnect(action.triggered, lambda: aqt.mw.col and openFolder(aqt.mw.col.media.dir()))
-        aqt.mw.form.menuTools.addAction(action)
-        hide_all()
-
-    gui_hooks.main_window_did_init.append(setup)
+    gui_hooks.main_window_did_init.append(hide_all)
     gui_hooks.profile_did_open.append(hide_all)

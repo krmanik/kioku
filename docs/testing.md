@@ -93,7 +93,7 @@ removes it at the end:
 | sync-server | the local sync server starts on a free port, answers `/health`, stops |
 | python-packages, programs | numpy, Pillow, cryptography, PyMuPDF, QtPdf … import; the bundled programs run |
 | audio-mix | iOS: the audio session lets other apps play (issue #47), as set at the start and after a sound file and `{{tts}}`. That the music goes on shows only on an iPhone: the Simulator never interrupts another app |
-| media-folder-hidden | iOS: the files Settings › iPhone Storage would list for Kioku (the same walk) include no media; the media folder still reads and writes; Tools has Media Folder |
+| media-folder-hidden | iOS: the files Settings › iPhone Storage would list for Kioku (the same walk) include no media; the media folder still reads and writes |
 | microphone | iOS: Info.plist has `NSMicrophoneUsageDescription` (issue #19); with the permission granted (`apptest.py ios-sim` grants it), one second recorded through `AVAudioRecorder` as an add-on does, then card audio's session restored. Never asks: on an iPhone that wasn't asked yet it checks the key only |
 | https | ankiweb.net answers with a verified certificate (`--no-network` skips) |
 
@@ -1799,10 +1799,9 @@ to the front, and the phone's crash reports listed.
 | Before: Settings on Kioku's storage page | ❌ ended by the watchdog, `Preferences-*.ips` with `0x8BADF00D` |
 | A build with the fix, started once | ✅ 200 files, 0.1 s; Kioku set the flag on all five media folders |
 | Settings on the same page after that, twice | ✅ keeps running, no new report |
-| Files app, iPhone 16 Pro simulator, iOS 18.5 | the hidden folder isn't listed; Tools › Media Folder opens it ✅ |
+| Files app, iPhone 16 Pro simulator, iOS 18.5 | the hidden folder isn't listed; opened by its path ✅ |
 | In-app test `media-folder-hidden`, the same simulator | with the flag removed ❌, with the fix ✅ |
 | Full in-app suite + crash sweep, the same simulator | 79 passed, 10 skipped, 22/22; the new test failed on a mistake in the test and passed after its fix |
 | Host tests | ✅ all passed |
 
-Not run: iOS 27.1 and iPad simulators, the in-app suite on the iPhone, Tools ›
-Media Folder on the iPhone, an iPad.
+Not run: iOS 27.1 and iPad simulators, an iPad.

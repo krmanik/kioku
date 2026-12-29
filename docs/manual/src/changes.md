@@ -27,7 +27,7 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 - iPhone, iPad: Kioku's page in Settings › General › iPhone Storage no longer
   freezes and closes Settings when a collection has thousands of media files.
   Open Kioku once after the update. The Files app no longer lists the
-  `collection.media` folder; the new **Tools › Media Folder** opens it there.
+  `collection.media` folder; **Tools › Check Media › View Files** opens it.
 - iPad with a hardware keyboard: the page of the Edit window no longer stays
   scrolled away, with its toolbar gone and a blank area below.
 - iPhone, Android: the keyboard for Custom Study's "Increase today's new card

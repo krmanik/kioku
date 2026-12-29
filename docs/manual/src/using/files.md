@@ -51,8 +51,8 @@ Don't change files in `Anki2/` while Kioku is open.
 
 The media folders (`collection.media`) are hidden there, because iPhone
 Storage in the Settings app lists every file it can see and froze with
-thousands of them. **Tools › Media Folder** opens the current profile's in
-the Files app.
+thousands of them. **Tools › Check Media › View Files** opens the current
+profile's in the Files app.
 
 ## Termux: phone storage
 
