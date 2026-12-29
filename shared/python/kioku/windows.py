@@ -1035,6 +1035,10 @@ def adapt_browser(browser: Any, bar: TitleBar) -> None:
 
     bar.add_action(tr.browsing_sidebar(), toggle)
     touchscroll.fit_rows(browser.form.tableView)
+    if _keyboard_closer() is not None and bar.window().focusWidget() is not None:
+        # Anki puts the cursor into the search box: on an iPhone that opened
+        # the keyboard over half of the window each time (TestFlight)
+        browser.form.tableView.setFocus()
     # the sidebar's edge (a few px wide) was too thin to drag with a finger
     browser.setStyleSheet(
         browser.styleSheet() + " QMainWindow::separator { width: 16px; height: 16px; }"

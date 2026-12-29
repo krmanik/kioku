@@ -16,6 +16,7 @@ from ctypes import c_bool, c_long, c_void_p
 from typing import Any, Callable
 
 from kioku.webscripts import zoom_js
+from PyQt6.QtCore import QEvent, QObject, QPoint, QRect, Qt
 from rubicon.objc import (
     Block,
     CGPoint,
@@ -385,6 +386,55 @@ _navigation_delegate = KiokuNavigationDelegate.alloc().init()
 _ui_delegate = KiokuUIDelegate.alloc().init()
 
 
+class _FollowParents(QObject):
+    """Keeps a widget's native view where the widget is. Qt moves it when
+    the widget itself moves or is resized, but not when only a parent
+    without a native view of its own moves (WA_DontCreateNativeAncestors):
+    with the keyboard open, Browse's editor has its smallest height; if the
+    user keeps it that small, closing the keyboard only moved it, and the
+    page stayed where it was, over the card list and blank below
+    (TestFlight, iPhone)."""
+
+    NAME = "kiokuFollowParents"
+
+    def __init__(self, widget: Any) -> None:
+        super().__init__(widget)
+        self.setObjectName(self.NAME)
+        self._watch()
+
+    def _watch(self) -> None:
+        # no references kept: they would keep a closed window alive
+        w = self.parent()
+        while w is not None:
+            w.installEventFilter(self)  # again: no change
+            w = None if w.isWindow() else w.parentWidget()
+
+    def eventFilter(self, obj: Any, evt: Any) -> bool:
+        kind = evt.type() if evt is not None else None
+        if kind == QEvent.Type.ParentChange:
+            self._watch()
+        if kind in (QEvent.Type.Move, QEvent.Type.Show, QEvent.Type.ParentChange):
+            self.place()
+        return False
+
+    def place(self) -> None:
+        widget = self.parent()
+        if widget is None or widget.isWindow() or widget.size().isEmpty():
+            return
+        handle, native = widget.windowHandle(), widget.nativeParentWidget()
+        if handle is None or native is None:
+            return
+        rect = QRect(widget.mapTo(native, QPoint(0, 0)), widget.size())
+        if handle.geometry() != rect:
+            handle.setGeometry(rect)
+
+
+def _follow_parents(widget: Any) -> None:
+    direct = Qt.FindChildOption.FindDirectChildrenOnly
+    if widget.findChild(QObject, _FollowParents.NAME, direct) is None:
+        _FollowParents(widget)
+
+
 class WebView:
     """Owns one WKWebView. Callbacks are overridden by kioku.webengine."""
 
@@ -677,6 +727,7 @@ class WebView:
             self.webview.removeFromSuperview()
         self.webview.setFrame_(prop(host, "bounds"))
         host.addSubview_(self.webview)
+        _follow_parents(widget)
 
     @staticmethod
     def set_touchable(on: bool) -> None:

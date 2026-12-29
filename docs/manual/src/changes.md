@@ -19,6 +19,9 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
   next. A mouse or trackpad still drags decks.
 - Preferences and other windows with tabs: tapping a button that closes the
   window no longer closes the app. This was seen on iPhone and iPad.
+- iPhone: after the keyboard closed in Browse, the editor could stay in the
+  middle of the screen with a blank area below. It moves down now. Browse
+  also opens without the keyboard; tap the search box to type.
 - iPad with a hardware keyboard: the page of the Edit window no longer stays
   scrolled away, with its toolbar gone and a blank area below.
 - iPhone, Android: the keyboard for Custom Study's "Increase today's new card

@@ -664,6 +664,64 @@ def t_editor_keyboard_toolbar():
     return f"toolbar at {toolbar}, editor ends {bottom}, keyboard at {top:.0f}"
 
 
+def t_browse_keyboard():
+    """TestFlight (iPhone, 0.2.15): after the keyboard closed in Browse, the
+    editor's page stayed where it had been above the keyboard, over the card
+    list, with a blank space below. Its smallest height was the user's own
+    (the splitter dragged down), so it only had to move, and Qt doesn't move
+    a native view with its parents (webview._FollowParents). Browse also
+    opened with the keyboard."""
+    if sys.platform != "ios":
+        raise Skip("UIKit's keyboard frame (kioku_platform.keyboard)")
+    import kioku_platform
+    from aqt.qt import QPoint
+    from kioku_platform import keyboard
+    from kioku_platform.webview import prop
+
+    browser = aqt.dialogs.open("Browser", mw)
+    yield Until(lambda: windows_of("Browser"), 15, "Browse window")
+    browser.search_for(f"tag:{TAG}")
+    yield Until(lambda: browser.table.len() > 0, 15, "search results")
+    browser.table._view.selectRow(0)
+    yield 1.5
+    if kioku_platform.keyboard_closer() is not None:
+        check(kioku_platform.keyboard_frame() is None, "Browse opened with the keyboard")
+    splitter = browser.form.splitter
+    sizes = splitter.sizes()
+    web = browser.editor.web
+    host = lambda: prop(web.page()._web.webview, "superview")  # noqa: E731
+
+    def offset() -> int:
+        frame = prop(host(), "frame")
+        where = web.mapTo(browser, QPoint(0, 0))
+        return abs(round(frame.origin.y) - where.y()) + abs(round(frame.size.height) - web.height())
+
+    try:
+        splitter.setSizes([10000, 1])
+        yield 0.5
+        before = web.mapTo(browser, QPoint(0, 0)).y()
+        check(offset() == 0, f"the page is {offset()} pt off after a drag of the splitter")
+        screen = browser.screen().geometry()
+        top = int(screen.height() * 0.62)
+        keyboard.update(keyboard.CHANGE, (0.0, float(top), float(screen.width()), float(screen.height() - top)))
+        yield 0.5
+        above = web.mapTo(browser, QPoint(0, 0)).y()
+        check(above < before, f"the editor didn't move above the keyboard ({before} -> {above})")
+        check(offset() == 0, f"with the keyboard the page is {offset()} pt off")
+        keyboard.update(keyboard.HIDE, None)
+        yield 0.5
+        # not always to where it was: the splitter shares out the room again
+        after = web.mapTo(browser, QPoint(0, 0)).y()
+        check(after > above, f"the editor didn't move down again ({above} -> {after})")
+        check(offset() == 0, f"after the keyboard the page is {offset()} pt off")
+    finally:
+        keyboard.update(keyboard.HIDE, None)
+        splitter.setSizes(sizes)
+        close_extra_windows()
+    yield Until(lambda: not windows_of("Browser"), 10, "Browse closed")
+    return f"the editor moved {before} -> {above} -> {after} with its page"
+
+
 def t_page_tap():
     """TestFlight (iPad and iPhone, 0.2.15): a tap in a scrolling tab page
     (Preferences) that closed its window ended the app: Qt's own scroll
@@ -3091,6 +3149,7 @@ TESTS = [
     ("browse", t_browse),
     ("browse-columns", t_browse_columns),
     ("browse-scroll", t_browse_scroll),
+    ("browse-keyboard", t_browse_keyboard),
     ("page-tap", t_page_tap),
     ("numpad-done", t_numpad_done),
     ("number-minus", t_number_minus),

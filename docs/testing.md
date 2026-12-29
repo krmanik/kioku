@@ -76,6 +76,7 @@ removes it at the end:
 | page-zoom | View › Zoom In three times (130%) makes the deck list's text 1.2x+ as tall on screen (CSS px × pinch scale × device pixels) with no sideways scroll, laid out for the view's width; Reset Zoom restores it |
 | bottom-buttons | on a touch screen the deck list's bottom bar buttons are at least 44px tall with 14px+ text, and the bar shows them whole |
 | browse | search, row count, the editor page shows the selected note, Add over Browse is the active window |
+| browse-keyboard | iOS, Browse with the splitter dragged down: the editor's page moves up with the keyboard and back down after it; on an iPhone Browse opens without the keyboard |
 | page-tap | in a scrolling tab page a finger's drag scrolls and gives no field the focus; six taps on a button that frees its window |
 | bar-heights | a bar measured taller than half the screen keeps its height |
 | bar-sizes | the top bar and the deck list's bar are as tall as their pages need, as the app started; so again after the top bar was measured at no width, and after the review bar was measured before its card came; Show Answer and the four answer buttons are whole and inside the bar |
