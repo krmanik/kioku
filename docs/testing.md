@@ -1767,3 +1767,20 @@ iPhone.
 
 Not run: a build with the fix started on the iPhone, Spotify itself, the
 silent switch, Android.
+
+## Taps in scrolling pages, Browse after the keyboard, tall dialogs (2026-12-29, TestFlight)
+
+| Check | Result |
+| --- | --- |
+| Without the fixes, on the Mac (Qt 6.11.2): a tap on a button in a scrolling tab page that frees its window | ❌ SIGSEGV below `QApplication::notify`, 6 of 6 runs, as in the two crash reports |
+| Without the fixes, iPhone 16 Pro simulator, iOS 18.5: `page-tap`, `browse-keyboard`, `tall-dialog` | ❌ the app quits; Browse opens with the keyboard; the window is 2311 pt tall on an 874 pt screen |
+| The same simulator, Browse with the splitter dragged down, keyboard closed | without the fix the same picture as in the report (page at y 338, its widget lower); with it ✅ |
+| The filtered deck dialog with every option shown, fitted to 560 pt | ✅ scrolls, Help, Cancel and Build stay on the screen |
+| Full in-app suite + crash sweep, iPhone 16 Pro simulator, iOS 18.5 | ✅ 79 passed, 10 skipped, 22/22 windows |
+| The same, iPhone Duo simulator, iOS 27.1 | 78 passed, 9 skipped, 22/22; `color-picker` and `browse` timed out right after the simulator's first start. A second run of the suite passed ✅ |
+| The same, iPad Pro 11" simulator, iOS 26.4 | `page-zoom` and `bar-sizes` fail as before these changes, the others pass (`browse-keyboard` after a fix of the test), 22/22 |
+| The same, Android 13 emulator | ✅ 74 passed, 15 skipped, 22/22 |
+| Host tests | ✅ 466 passed |
+
+Not run: a real iPhone, iPad or Android phone, the web version, Termux, a
+real landscape iPad.
