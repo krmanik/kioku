@@ -14,7 +14,6 @@ import os
 
 from aqt import gui_hooks
 from aqt.qt import (
-    QAbstractItemView,
     QAbstractScrollArea,
     QApplication,
     QEvent,
@@ -185,17 +184,17 @@ def _on_will_set_content(web_content, context) -> None:
 
 
 def _drag_scrolls(area: QAbstractScrollArea) -> bool:
-    # Plain scroll areas; lists have their own (_ListTouch), text edits keep
-    # dragging for selection.
+    # Plain scroll areas; lists and read-only text have their own (_ListTouch),
+    # text to edit keeps dragging for selection.
     return type(area) is QScrollArea
 
 
 class _ListTouch(QObject):
-    """Lists scroll with a drag and select with a tap, as in the native apps
+    """Lists and read-only text scroll with a drag, as in the native apps
     (shared/python/kioku/touchscroll.py)."""
 
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt API
-        if event.type() == QEvent.Type.Show and isinstance(obj, QAbstractItemView):
+        if event.type() == QEvent.Type.Show:
             touchscroll.adopt(obj)
         return False
 

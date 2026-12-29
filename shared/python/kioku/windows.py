@@ -30,7 +30,6 @@ from PyQt6.QtCore import QEvent, QMargins, QObject, QPointF, QRect, QRectF, QSig
 from PyQt6.QtGui import QGuiApplication, QPainter, QPen, QPolygonF
 from PyQt6.QtWidgets import (
     QApplication,
-    QAbstractItemView,
     QAbstractScrollArea,
     QBoxLayout,
     QAbstractSpinBox,
@@ -856,7 +855,7 @@ class WindowManager(QObject):
         if evt is None or not isinstance(obj, QWidget):
             return False
         kind = evt.type()
-        if kind == QEvent.Type.Show and isinstance(obj, QAbstractItemView):
+        if kind == QEvent.Type.Show:
             touchscroll.adopt(obj)
         if kind == QEvent.Type.FocusIn and isinstance(obj, QSpinBox):
             _number_keyboard(obj)

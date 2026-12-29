@@ -1,6 +1,7 @@
 """One-finger scrolling in Qt's lists and tables (Browse's cards, its
-sidebar, the note type and add-on lists), and in the pages kioku.windows
-makes scroll (Preferences' tabs, dialogs taller than the screen).
+sidebar, the note type and add-on lists), in read-only text (Check Media's
+report), and in the pages kioku.windows makes scroll (Preferences' tabs,
+dialogs taller than the screen).
 
 Qt turns a touch it finds no use for into mouse events, and to a list a
 mouse drag means "select the rows it passes": scrolling Browse with a
@@ -12,6 +13,10 @@ made the drag stutter. Lists here behave as they do in phone apps:
 - hold, then drag selects a range (or drags a deck in the sidebar)
 - hold and let go opens the context menu, which needs a right click
   otherwise
+
+Read-only text is the same with text for rows: a drag selected it instead of
+scrolling. Hold, then drag selects; hold and let go opens the menu with Copy
+and Select All. Text that can be edited keeps Qt's behaviour.
 
 A real mouse or trackpad keeps the desktop's behaviour, unless every
 pointer is a finger (mouse_is_touch: the Termux app, whose X server gets
@@ -38,8 +43,10 @@ from PyQt6.QtWidgets import (
     QAbstractScrollArea,
     QApplication,
     QHeaderView,
+    QPlainTextEdit,
     QScroller,
     QScrollerProperties,
+    QTextEdit,
     QWidget,
 )
 
@@ -66,21 +73,29 @@ class _Bars(QObject):
         super().__init__(view)
         self._view = view
 
+    def _step(self) -> int:
+        """Pixels in one step of the vertical bar: QPlainTextEdit's counts
+        lines."""
+        if isinstance(self._view, QPlainTextEdit):
+            return max(1, self._view.fontMetrics().lineSpacing())
+        return 1
+
     def event(self, evt: QEvent | None) -> bool:
         if evt is None:
             return False
         kind = evt.type()
         if kind == QEvent.Type.ScrollPrepare:
             h, v = self._view.horizontalScrollBar(), self._view.verticalScrollBar()
+            step = self._step()
             evt.setViewportSize(QSizeF(self._view.viewport().size()))  # type: ignore[attr-defined]
-            evt.setContentPosRange(QRectF(0, 0, h.maximum(), v.maximum()))  # type: ignore[attr-defined]
-            evt.setContentPos(QPointF(h.value(), v.value()))  # type: ignore[attr-defined]
+            evt.setContentPosRange(QRectF(0, 0, h.maximum(), v.maximum() * step))  # type: ignore[attr-defined]
+            evt.setContentPos(QPointF(h.value(), v.value() * step))  # type: ignore[attr-defined]
             evt.accept()
             return True
         if kind == QEvent.Type.Scroll:
             pos = evt.contentPos()  # type: ignore[attr-defined]
             self._view.horizontalScrollBar().setValue(round(pos.x()))
-            self._view.verticalScrollBar().setValue(round(pos.y()))
+            self._view.verticalScrollBar().setValue(round(pos.y() / self._step()))
             return True
         return super().event(evt)
 
@@ -102,15 +117,15 @@ def _configure(scroller: QScroller) -> None:
 
 
 class TouchScroll(QObject):
-    """Event filter on the viewport of one list."""
+    """Event filter on the viewport of one list or text."""
 
     # Qt may still call the filter after Python cleared the object's own
     # attributes (when Kioku quits)
-    _view: QAbstractItemView | None = None
+    _view: QAbstractItemView | QPlainTextEdit | QTextEdit | None = None
     _press: QMouseEvent | None = None
     _replaying = False
 
-    def __init__(self, view: QAbstractItemView) -> None:
+    def __init__(self, view: QAbstractItemView | QPlainTextEdit | QTextEdit) -> None:
         super().__init__(view)
         self._view = view
         self._bars = _Bars(view)
@@ -126,8 +141,9 @@ class TouchScroll(QObject):
         self._hold.setSingleShot(True)
         self._hold.setInterval(HOLD_MS)
         self._hold.timeout.connect(self._on_hold)
-        view.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
-        view.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        if isinstance(view, QAbstractItemView):
+            view.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+            view.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         view.viewport().installEventFilter(self)
 
     def eventFilter(self, obj: QObject | None, evt: QEvent | None) -> bool:
@@ -151,7 +167,11 @@ class TouchScroll(QObject):
     def _on_press(self, evt: QMouseEvent) -> bool:
         self._reset()
         self._stopped = self._scroller.state() == _State.Scrolling
-        if evt.button() != Qt.MouseButton.LeftButton or not is_touch(evt):
+        if (
+            evt.button() != Qt.MouseButton.LeftButton
+            or not is_touch(evt)
+            or not _scrolls_itself(self._view)
+        ):
             self._scroller.stop()
             return False
         self._press = evt.clone()
@@ -204,9 +224,14 @@ class TouchScroll(QObject):
         if self._press is None or self._dragging:
             return
         self._held = True
-        # a press on one of several selected rows would leave only that one:
-        # wait for what comes, a drag or the menu
+        # a press on one of several selected rows would leave only that one,
+        # and one on text would end its selection: wait for what comes, a drag
+        # or the menu
         view = self._view
+        if not isinstance(view, QAbstractItemView):
+            if not view.textCursor().hasSelection():
+                self._pass_press()
+            return
         selection = view.selectionModel()
         index = view.indexAt(self._press.position().toPoint())
         if (
@@ -381,8 +406,7 @@ class PageScroll(QObject):
 
     def _scrolls(self) -> bool:
         assert self._area is not None
-        bars = (self._area.horizontalScrollBar(), self._area.verticalScrollBar())
-        return any(bar.maximum() > bar.minimum() for bar in bars)
+        return _has_more(self._area)
 
     def _reset(self) -> None:
         self._hold.stop()
@@ -390,10 +414,23 @@ class PageScroll(QObject):
         self._dragging = self._stopped = False
 
 
+def _has_more(area: QAbstractScrollArea) -> bool:
+    bars = (area.horizontalScrollBar(), area.verticalScrollBar())
+    return any(bar.maximum() > bar.minimum() for bar in bars)
+
+
+def _scrolls_itself(w: QWidget) -> bool:
+    """A finger's drag in it is TouchScroll's: a list, or read-only text
+    longer than its box."""
+    if isinstance(w, (QPlainTextEdit, QTextEdit)):
+        return w.isReadOnly() and _has_more(w)
+    return isinstance(w, QAbstractItemView)
+
+
 def _page_at(w: QWidget | None) -> QWidget | None:
-    """The scrolling page a widget is in: the innermost one. None in a list,
-    which scrolls itself (TouchScroll)."""
-    while w is not None and not isinstance(w, QAbstractItemView):
+    """The scrolling page a widget is in: the innermost one. None in a list
+    or text that scrolls itself (TouchScroll)."""
+    while w is not None and not _scrolls_itself(w):
         if w.findChild(PageScroll, options=Qt.FindChildOption.FindDirectChildrenOnly):
             return w
         w = None if w.isWindow() else w.parentWidget()
@@ -428,9 +465,10 @@ def _time(evt: QMouseEvent) -> int:
 
 
 def adopt(view: QObject) -> TouchScroll | None:
-    """Give a list finger scrolling, once. Table headers keep their drags,
-    which move and resize columns."""
-    if not isinstance(view, QAbstractItemView) or isinstance(view, QHeaderView):
+    """Give a list or text finger scrolling, once. Table headers keep their
+    drags, which move and resize columns."""
+    kinds = (QAbstractItemView, QPlainTextEdit, QTextEdit)
+    if not isinstance(view, kinds) or isinstance(view, QHeaderView):
         return None
     known = view.findChild(TouchScroll, options=Qt.FindChildOption.FindDirectChildrenOnly)
     return known or TouchScroll(view)

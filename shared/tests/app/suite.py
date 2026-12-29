@@ -2196,6 +2196,67 @@ def t_check_media():
     return f"{len(out.missing)} missing, {len(out.unused)} unused"
 
 
+def t_check_media_report():
+    """Check Media's own window: a finger's drag over the report selected it
+    instead of scrolling. View Files is the way to the media folder on iOS,
+    where the Files app doesn't list it (kioku.mediafolder)."""
+    from types import SimpleNamespace
+
+    from anki.media import CheckMediaResponse
+    from aqt import mediacheck
+    from aqt.qt import QApplication, QPlainTextEdit, QPushButton, QTimer
+    from aqt.utils import tr
+
+    output = CheckMediaResponse(report="\n".join(f"unused-{i}.jpg" for i in range(300)))
+    done = SimpleNamespace(exception=lambda: None, result=lambda: output)
+    checker = mediacheck.MediaChecker(mw)
+    checker._set_progress_enabled = lambda on: None
+    opened, open_folder = [], mediacheck.openFolder
+    mw.progress.start()  # _on_finished ends it
+    QTimer.singleShot(0, lambda: checker._on_finished(done))
+    title = tr.media_check_window_title()
+    window = lambda: next((w for w in QApplication.topLevelWidgets()  # noqa: E731
+                           if w.isVisible() and w.windowTitle() == title), None)
+    yield Until(window, 10, "Check Media's window")
+    dialog = window()
+    mediacheck.openFolder = opened.append
+    try:
+        yield 0.6
+        text = dialog.findChild(QPlainTextEdit)
+        bar = text.verticalScrollBar()
+        finger = _Finger(text.viewport())
+        finger.down(60, 260)
+        for y in range(250, 50, -20):
+            yield 0.02
+            finger.move(60, y)
+        yield 0.1
+        lines = bar.value()
+        finger.up()
+        yield 1.5
+        moved = lines * text.fontMetrics().lineSpacing()
+        check(140 <= moved <= 220, f"a 190 px drag scrolled {moved} px")
+        check(not text.textCursor().hasSelection(), "a drag selected text")
+        finger = _Finger(text.viewport())
+        finger.down(20, 60)
+        yield 0.7
+        for y in range(70, 160, 20):
+            finger.move(60, y)
+            yield 0.02
+        finger.up()
+        yield 0.2
+        check(text.textCursor().hasSelection(), "hold and drag selected nothing")
+        button = next(b for b in dialog.findChildren(QPushButton) if b.text() == tr.addons_view_files())
+        bottom = button.mapTo(dialog, button.rect().bottomRight())
+        check(button.isVisible() and dialog.rect().contains(bottom), "View Files is off the screen")
+        button.click()
+        check(opened == [mw.col.media.dir()], f"View Files opened {opened}")
+    finally:
+        mediacheck.openFolder = open_folder
+        dialog.reject()
+    yield Until(lambda: window() is None, 5, "Check Media closed")
+    return f"a drag scrolled {lines} lines; View Files opens the media folder"
+
+
 def t_sync_server():
     from kioku import syncserver
 
@@ -3252,6 +3313,7 @@ TESTS = [
     ("import-resume", t_import_resume),
     ("check-database", t_check_database),
     ("check-media", t_check_media),
+    ("check-media-report", t_check_media_report),
     ("sync-server", t_sync_server),
     ("python-packages", t_python_packages),
     ("programs", t_programs),

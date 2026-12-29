@@ -94,6 +94,7 @@ removes it at the end:
 | python-packages, programs | numpy, Pillow, cryptography, PyMuPDF, QtPdf … import; the bundled programs run |
 | audio-mix | iOS: the audio session lets other apps play (issue #47), as set at the start and after a sound file and `{{tts}}`. That the music goes on shows only on an iPhone: the Simulator never interrupts another app |
 | media-folder-hidden | iOS: the files Settings › iPhone Storage would list for Kioku (the same walk) include no media; the media folder still reads and writes |
+| check-media-report | Check Media's own window with a long report: a finger's drag scrolls it and selects nothing, hold and drag selects, View Files is on the screen and asks for the media folder |
 | microphone | iOS: Info.plist has `NSMicrophoneUsageDescription` (issue #19); with the permission granted (`apptest.py ios-sim` grants it), one second recorded through `AVAudioRecorder` as an add-on does, then card audio's session restored. Never asks: on an iPhone that wasn't asked yet it checks the key only |
 | https | ankiweb.net answers with a verified certificate (`--no-network` skips) |
 
@@ -1805,3 +1806,15 @@ to the front, and the phone's crash reports listed.
 | Host tests | ✅ all passed |
 
 Not run: iOS 27.1 and iPad simulators, an iPad.
+
+## Check Media's report scrolls with a finger (2026-12-29)
+
+| Check | Result |
+| --- | --- |
+| Full in-app suite + crash sweep, iPhone 16 Pro simulator, iOS 18.5 | ✅ 81 passed, 10 skipped, 22/22 |
+| iPhone 15 Pro Max, iOS 27.2.1: `check-media-report`, `media-folder-hidden`, `browse-scroll`, `browse-keyboard`, `page-tap`, `tall-dialog` | ✅ |
+| The same iPhone, Settings on Kioku's storage page again | ✅ keeps running, no new report |
+| Host tests | ✅ all passed |
+
+Not run: iOS 27.1 and iPad simulators, the rest of the suite on the iPhone,
+an iPad, Android, Termux.
