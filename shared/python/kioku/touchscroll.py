@@ -1,5 +1,6 @@
 """One-finger scrolling in Qt's lists and tables (Browse's cards, its
-sidebar, the note type and add-on lists).
+sidebar, the note type and add-on lists), and in the pages kioku.windows
+makes scroll (Preferences' tabs).
 
 Qt turns a touch it finds no use for into mouse events, and to a list a
 mouse drag means "select the rows it passes": scrolling Browse with a
@@ -19,6 +20,9 @@ touches as a mouse).
 QScroller's own gesture (QScroller.grabGesture) isn't used: it delays the
 press by a time and scrolls after it too, so it has no hold, and Qt refuses
 it in lists whose rows can be dragged. Its motion (flick, slowing down) is.
+It also sends a quick tap on from inside QGestureManager's loop over the
+widgets under the finger: a button in Preferences that closed the window
+freed them there, and Kioku crashed (TestFlight 0.2.15).
 """
 
 from __future__ import annotations
@@ -31,15 +35,19 @@ from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, QSizeF, Qt, QTimer
 from PyQt6.QtGui import QContextMenuEvent, QInputDevice, QMouseEvent
 from PyQt6.QtWidgets import (
     QAbstractItemView,
+    QAbstractScrollArea,
     QApplication,
     QHeaderView,
     QScroller,
     QScrollerProperties,
+    QWidget,
 )
 
 # a finger that moves less than this is tapping or holding
 SLOP = 10
 HOLD_MS = 450
+# in a page: a shorter hold, a slider or a text field gets the drag after it
+PAGE_HOLD_MS = 250
 # rows of the browser's table: Anki's 22 px are too low for a fingertip
 ROW_HEIGHT = 34
 
@@ -54,7 +62,7 @@ class _Bars(QObject):
     """What the QScroller scrolls: the view's two scroll bars. The view
     itself would refuse where its rows can be dragged."""
 
-    def __init__(self, view: QAbstractItemView) -> None:
+    def __init__(self, view: QAbstractScrollArea) -> None:
         super().__init__(view)
         self._view = view
 
@@ -77,6 +85,22 @@ class _Bars(QObject):
         return super().event(evt)
 
 
+def _configure(scroller: QScroller) -> None:
+    props = scroller.scrollerProperties()
+    set_metric = props.setScrollMetric
+    off = QScrollerProperties.OvershootPolicy.OvershootAlwaysOff
+    set_metric(_Metric.HorizontalOvershootPolicy, off)
+    set_metric(_Metric.VerticalOvershootPolicy, off)
+    # metres; the scroller only hears of drags past SLOP
+    set_metric(_Metric.DragStartDistance, 0.0)
+    # mostly up and down: keep to it, or the columns wander sideways
+    set_metric(_Metric.AxisLockThreshold, 0.7)
+    # Qt's 0.5 m/s takes minutes through a collection of 20,000 cards
+    set_metric(_Metric.MaximumVelocity, 1.5)
+    set_metric(_Metric.FrameRate, QScrollerProperties.FrameRates.Fps60)
+    scroller.setScrollerProperties(props)
+
+
 class TouchScroll(QObject):
     """Event filter on the viewport of one list."""
 
@@ -91,7 +115,7 @@ class TouchScroll(QObject):
         self._view = view
         self._bars = _Bars(view)
         self._scroller = QScroller.scroller(self._bars)
-        self._configure()
+        _configure(self._scroller)
         self._press = None
         self._stopped = False  # the press stopped a list still moving
         self._dragging = False
@@ -105,21 +129,6 @@ class TouchScroll(QObject):
         view.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         view.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         view.viewport().installEventFilter(self)
-
-    def _configure(self) -> None:
-        props = self._scroller.scrollerProperties()
-        set_metric = props.setScrollMetric
-        off = QScrollerProperties.OvershootPolicy.OvershootAlwaysOff
-        set_metric(_Metric.HorizontalOvershootPolicy, off)
-        set_metric(_Metric.VerticalOvershootPolicy, off)
-        # metres; the scroller only hears of drags past SLOP
-        set_metric(_Metric.DragStartDistance, 0.0)
-        # mostly up and down: keep to it, or the columns wander sideways
-        set_metric(_Metric.AxisLockThreshold, 0.7)
-        # Qt's 0.5 m/s takes minutes through a collection of 20,000 cards
-        set_metric(_Metric.MaximumVelocity, 1.5)
-        set_metric(_Metric.FrameRate, QScrollerProperties.FrameRates.Fps60)
-        self._scroller.setScrollerProperties(props)
 
     def eventFilter(self, obj: QObject | None, evt: QEvent | None) -> bool:
         if evt is None or self._view is None or self._replaying:
@@ -236,6 +245,173 @@ class TouchScroll(QObject):
         self._hold.stop()
         self._press = None
         self._dragging = self._held = self._passed = False
+
+
+class PageScroll(QObject):
+    """Finger scrolling for a scroll area with other widgets in it: a drag
+    scrolls, a tap or a hold goes to the widget under the finger. An event
+    filter on the window's QWindow: from there a drag never reaches the
+    widgets, or Qt would give a field it started on the focus, which opens
+    the keyboard."""
+
+    _area: QAbstractScrollArea | None = None
+    _press: QMouseEvent | None = None
+    _replaying = False
+
+    def __init__(self, area: QAbstractScrollArea) -> None:
+        super().__init__(area)
+        self._area = area
+        self._handle: QObject | None = None
+        self._bars = _Bars(area)
+        self._scroller = QScroller.scroller(self._bars)
+        _configure(self._scroller)
+        self._dragging = False
+        self._stopped = False
+        self._hold = QTimer(self)
+        self._hold.setSingleShot(True)
+        self._hold.setInterval(PAGE_HOLD_MS)
+        self._hold.timeout.connect(self._pass_press)
+        area.installEventFilter(self)
+        self._watch_window()
+
+    def _watch_window(self) -> None:
+        """Qt can give the window a new QWindow: looked up at each show."""
+        assert self._area is not None
+        handle = self._area.window().windowHandle()
+        if handle is not None:
+            handle.installEventFilter(self)  # once, however often it is called
+            self._handle = handle
+
+    def eventFilter(self, obj: QObject | None, evt: QEvent | None) -> bool:
+        if evt is None or self._area is None or self._replaying:
+            return False
+        kind = evt.type()
+        if obj is self._area:
+            if kind == QEvent.Type.Show:
+                self._watch_window()
+            elif kind == QEvent.Type.Hide:
+                self._reset()
+            return False
+        if kind in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick):
+            return self._on_press(evt)  # type: ignore[arg-type]
+        if self._press is None:
+            return False
+        if kind == QEvent.Type.MouseMove:
+            return self._on_move(evt)  # type: ignore[arg-type]
+        if kind == QEvent.Type.MouseButtonRelease:
+            return self._on_release(evt)  # type: ignore[arg-type]
+        return False
+
+    def _on_press(self, evt: QMouseEvent) -> bool:
+        self._reset()
+        area = self._area
+        assert area is not None
+        if (
+            evt.button() != Qt.MouseButton.LeftButton
+            or not is_touch(evt)
+            or not area.isVisible()
+            or QApplication.activePopupWidget() is not None
+            or not self._scrolls()
+            or _page_at(self._target(evt)) is not area
+        ):
+            return False
+        self._stopped = self._scroller.state() == _State.Scrolling
+        self._press = evt.clone()
+        self._scroller.handleInput(_Input.InputPress, evt.position(), _time(evt))
+        if not self._stopped:
+            self._hold.start()
+        evt.accept()
+        return True
+
+    def _on_move(self, evt: QMouseEvent) -> bool:
+        assert self._press is not None
+        if not evt.buttons():
+            self._reset()  # the release went elsewhere
+            return False
+        if not self._dragging:
+            moved = evt.position() - self._press.position()
+            if max(abs(moved.x()), abs(moved.y())) <= SLOP:
+                return True
+            self._hold.stop()
+            self._dragging = True
+        self._scroller.handleInput(_Input.InputMove, evt.position(), _time(evt))
+        evt.accept()
+        return True
+
+    def _on_release(self, evt: QMouseEvent) -> bool:
+        press = self._press
+        assert press is not None
+        tapped = not self._dragging and not self._stopped
+        self._scroller.handleInput(_Input.InputRelease, evt.position(), _time(evt))
+        self._reset()
+        evt.accept()
+        if tapped:
+            # a tap may close the window, and this object with it
+            release = evt.clone()
+            self._send(press)
+            self._send(release)
+        return True
+
+    def _pass_press(self) -> None:
+        """Held: the widget under the finger gets the press, and what follows
+        as if this filter weren't there."""
+        press = self._press
+        if press is None or self._dragging:
+            return
+        self._scroller.stop()
+        self._reset()
+        self._send(press)
+
+    def _send(self, evt: QMouseEvent) -> None:
+        if sip.isdeleted(self) or self._handle is None or sip.isdeleted(self._handle):
+            return
+        if evt.type() != QEvent.Type.MouseButtonRelease:
+            # Qt only does this for events of the system
+            _focus_for_click(self._target(evt))
+        self._replaying = True
+        try:
+            QApplication.sendEvent(self._handle, evt)
+        finally:
+            if not sip.isdeleted(self):
+                self._replaying = False
+
+    def _target(self, evt: QMouseEvent) -> QWidget | None:
+        assert self._area is not None
+        return self._area.window().childAt(evt.position().toPoint())
+
+    def _scrolls(self) -> bool:
+        assert self._area is not None
+        bars = (self._area.horizontalScrollBar(), self._area.verticalScrollBar())
+        return any(bar.maximum() > bar.minimum() for bar in bars)
+
+    def _reset(self) -> None:
+        self._hold.stop()
+        self._press = None
+        self._dragging = self._stopped = False
+
+
+def _page_at(w: QWidget | None) -> QWidget | None:
+    """The scrolling page a widget is in: the innermost one. None in a list,
+    which scrolls itself (TouchScroll)."""
+    while w is not None and not isinstance(w, QAbstractItemView):
+        if w.findChild(PageScroll, options=Qt.FindChildOption.FindDirectChildrenOnly):
+            return w
+        w = None if w.isWindow() else w.parentWidget()
+    return None
+
+
+def _focus_for_click(w: QWidget | None) -> None:
+    while w is not None:
+        if w.isEnabled() and w.focusPolicy() & Qt.FocusPolicy.ClickFocus:
+            w.setFocus(Qt.FocusReason.MouseFocusReason)
+            return
+        w = None if w.isWindow() else w.parentWidget()
+
+
+def scroll_page(area: QAbstractScrollArea) -> PageScroll:
+    """Give a scroll area finger scrolling, once."""
+    known = area.findChild(PageScroll, options=Qt.FindChildOption.FindDirectChildrenOnly)
+    return known or PageScroll(area)
 
 
 def is_touch(evt: QMouseEvent) -> bool:

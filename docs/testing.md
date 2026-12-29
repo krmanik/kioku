@@ -76,6 +76,7 @@ removes it at the end:
 | page-zoom | View › Zoom In three times (130%) makes the deck list's text 1.2x+ as tall on screen (CSS px × pinch scale × device pixels) with no sideways scroll, laid out for the view's width; Reset Zoom restores it |
 | bottom-buttons | on a touch screen the deck list's bottom bar buttons are at least 44px tall with 14px+ text, and the bar shows them whole |
 | browse | search, row count, the editor page shows the selected note, Add over Browse is the active window |
+| page-tap | in a scrolling tab page a finger's drag scrolls and gives no field the focus; six taps on a button that frees its window |
 | bar-heights | a bar measured taller than half the screen keeps its height |
 | bar-sizes | the top bar and the deck list's bar are as tall as their pages need, as the app started; so again after the top bar was measured at no width, and after the review bar was measured before its card came; Show Answer and the four answer buttons are whole and inside the bar |
 | rwkv | Kioku RWKV only: every model Deck Options offers is in the app; in a preset of its own, 8 cards answered, the RWKV state built from the review history, a recall prediction for a card (Card Info's), 3 cards reviewed with RWKV-Instant choosing them |

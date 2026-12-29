@@ -664,6 +664,59 @@ def t_editor_keyboard_toolbar():
     return f"toolbar at {toolbar}, editor ends {bottom}, keyboard at {top:.0f}"
 
 
+def t_page_tap():
+    """TestFlight (iPad and iPhone, 0.2.15): a tap in a scrolling tab page
+    (Preferences) that closed its window ended the app: Qt's own scroll
+    gesture sent the tap from inside its loop over the page's widgets
+    (kioku.touchscroll.PageScroll)."""
+    from aqt.qt import QDialog, QFrame, QLineEdit, QPushButton, QTabWidget, QVBoxLayout, sip
+
+    clicks = []
+    for round_ in range(6):
+        dialog = QDialog(mw)
+        dialog.setWindowTitle("Kioku page")
+        tabs = QTabWidget()
+        QVBoxLayout(dialog).addWidget(tabs)
+        page = QWidget()
+        box = QVBoxLayout(page)
+        button, field = QPushButton("close"), QLineEdit()
+        box.addWidget(button)
+        box.addWidget(field)
+        for _ in range(8):  # one taller than the screen would lose its minimum
+            filler = QFrame()
+            filler.setMinimumHeight(250)
+            box.addWidget(filler)
+        tabs.addTab(page, "one")
+        dialog.show()
+        yield Until(lambda: dialog.windowHandle() and dialog.windowHandle().isExposed(), 5, "page shown")
+        yield 0.4
+        area = tabs.widget(0)
+        bar = area.verticalScrollBar()
+        check(bar.maximum() > 0, "the page doesn't scroll")
+        button.clicked.connect(lambda _=False, d=dialog: (clicks.append(1), sip.delete(d)))
+        if round_ == 0:
+            focus = dialog.focusWidget()
+            finger = _WindowFinger(field)
+            finger.down(20, 10)
+            for y in range(0, -200, -20):
+                yield 0.02
+                finger.move(20, y)
+            yield 0.1
+            dragged = bar.value()
+            finger.up()
+            yield 0.3
+            check(150 <= dragged <= 200, f"a 190 px drag scrolled {dragged} px")
+            check(dialog.focusWidget() is focus, "a drag gave the field it started on the focus")
+            bar.setValue(0)
+            yield 1
+        finger = _WindowFinger(button)
+        finger.down(20, 10)
+        finger.up()
+        yield 0.3
+        check(len(clicks) == round_ + 1, f"{len(clicks)} clicks after {round_ + 1} taps")
+    return f"a drag scrolled {dragged} px, {len(clicks)} taps closed their windows"
+
+
 def t_editor_scroll_reset():
     """TestFlight (iPad16,6, 0.2.14, hardware keyboard): the Edit window's page
     stayed scrolled up, its toolbar gone and blank below. WebKit had scrolled
@@ -2515,10 +2568,13 @@ class _Finger:
         kind = {"Began": QEvent.Type.MouseButtonPress, "Moved": QEvent.Type.MouseMove,
                 "Ended": QEvent.Type.MouseButtonRelease}[phase]
         left, none = Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton
-        QApplication.sendEvent(self.widget, QMouseEvent(
+        QApplication.sendEvent(self._receiver(), QMouseEvent(
             kind, QPointF(point), QPointF(self.widget.mapToGlobal(point)),
             none if phase == "Moved" else left, none if phase == "Ended" else left,
             Qt.KeyboardModifier.NoModifier, device))
+
+    def _receiver(self):
+        return self.widget
 
     def down(self, x: int, y: int) -> None:
         self.at = (x, y)
@@ -2530,6 +2586,24 @@ class _Finger:
 
     def up(self) -> None:
         self._send("Ended")
+
+
+class _WindowFinger(_Finger):
+    """A finger that starts on a widget in a page: in the window's
+    coordinates (the widget moves with the page), and through the window, as
+    Qt delivers touches."""
+
+    def down(self, x: int, y: int) -> None:
+        window = self.widget.window()
+        self.origin = self.widget.mapTo(window, self.widget.rect().topLeft())
+        self.widget = window
+        super().down(self.origin.x() + x, self.origin.y() + y)
+
+    def move(self, x: int, y: int) -> None:
+        super().move(self.origin.x() + x, self.origin.y() + y)
+
+    def _receiver(self):
+        return self.widget.windowHandle()
 
 
 def t_browse_scroll():
@@ -3017,6 +3091,7 @@ TESTS = [
     ("browse", t_browse),
     ("browse-columns", t_browse_columns),
     ("browse-scroll", t_browse_scroll),
+    ("page-tap", t_page_tap),
     ("numpad-done", t_numpad_done),
     ("number-minus", t_number_minus),
     ("study", t_study),

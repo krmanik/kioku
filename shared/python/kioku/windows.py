@@ -46,8 +46,6 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
-    QScroller,
-    QScrollerProperties,
     QSizePolicy,
     QSpinBox,
     QTabBar,
@@ -314,13 +312,7 @@ class TabStrip(QScrollArea):
         bar.setDocumentMode(tabs.documentMode())
         self.setWidget(bar)
         # a drag scrolls; a tap still reaches the tab under it
-        QScroller.grabGesture(self.viewport(), QScroller.ScrollerGestureType.LeftMouseButtonGesture)
-        props = QScroller.scroller(self.viewport()).scrollerProperties()
-        props.setScrollMetric(
-            QScrollerProperties.ScrollMetric.HorizontalOvershootPolicy,
-            QScrollerProperties.OvershootPolicy.OvershootAlwaysOff,
-        )
-        QScroller.scroller(self.viewport()).setScrollerProperties(props)
+        touchscroll.scroll_page(self)
         bar.currentChanged.connect(self._bar_changed)
         tabs.currentChanged.connect(self._tabs_changed)
 
@@ -396,20 +388,25 @@ def _scroll_pages(tabs: QTabWidget) -> None:
         page = tabs.widget(i)
         if isinstance(page, QAbstractScrollArea) or page.objectName() == SCROLL_PAGE:
             continue
-        scroll = QScrollArea()
-        scroll.setObjectName(SCROLL_PAGE)
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        for policy in (scroll.setHorizontalScrollBarPolicy, scroll.setVerticalScrollBarPolicy):
-            policy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll = _scroll_area()
         icon, text, visible = tabs.tabIcon(i), tabs.tabText(i), tabs.isTabVisible(i)
         tabs.removeTab(i)
         scroll.setWidget(page)
         tabs.insertTab(i, scroll, icon, text)
         tabs.setTabVisible(i, visible)
-        QScroller.grabGesture(scroll.viewport(), QScroller.ScrollerGestureType.LeftMouseButtonGesture)
     tabs.setCurrentIndex(current)
     del blocker
+
+
+def _scroll_area() -> QScrollArea:
+    scroll = QScrollArea()
+    scroll.setObjectName(SCROLL_PAGE)
+    scroll.setWidgetResizable(True)
+    scroll.setFrameShape(QFrame.Shape.NoFrame)
+    for policy in (scroll.setHorizontalScrollBarPolicy, scroll.setVerticalScrollBarPolicy):
+        policy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    touchscroll.scroll_page(scroll)
+    return scroll
 
 
 def _is_small_dialog(w: QWidget, avail: QRect) -> bool:
