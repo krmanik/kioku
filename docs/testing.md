@@ -78,6 +78,7 @@ removes it at the end:
 | browse | search, row count, the editor page shows the selected note, Add over Browse is the active window |
 | browse-keyboard | iOS, Browse with the splitter dragged down: the editor's page moves up with the keyboard and back down after it; on an iPhone Browse opens without the keyboard |
 | page-tap | in a scrolling tab page a finger's drag scrolls and gives no field the focus; six taps on a button that frees its window |
+| tall-dialog | a dialog taller than the screen keeps its buttons on it |
 | bar-heights | a bar measured taller than half the screen keeps its height |
 | bar-sizes | the top bar and the deck list's bar are as tall as their pages need, as the app started; so again after the top bar was measured at no width, and after the review bar was measured before its card came; Show Answer and the four answer buttons are whole and inside the bar |
 | rwkv | Kioku RWKV only: every model Deck Options offers is in the app; in a preset of its own, 8 cards answered, the RWKV state built from the review history, a recall prediction for a card (Card Info's), 3 cards reviewed with RWKV-Instant choosing them |

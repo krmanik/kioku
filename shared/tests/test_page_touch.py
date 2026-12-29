@@ -1,4 +1,4 @@
-"""kioku.windows: the scrolling tab pages (Preferences)
+"""kioku.windows: the scrolling tab pages (Preferences) and tall dialogs
 under a finger. A tap may close its window: with Qt's own gesture
 (QScroller.grabGesture) that ended the app (TestFlight 0.2.15)."""
 
@@ -11,15 +11,18 @@ import sys
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PyQt6.QtCore import QEvent, QPointF, Qt
+from PyQt6.QtCore import QEvent, QPointF, QRect, Qt
 from PyQt6.QtGui import QInputDevice, QMouseEvent, QPointingDevice
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
+    QDialogButtonBox,
     QFrame,
+    QGroupBox,
     QLineEdit,
     QPushButton,
+    QScrollArea,
     QSlider,
     QTabWidget,
     QVBoxLayout,
@@ -220,4 +223,56 @@ def test_tab_strip_scrolls_and_selects() -> None:
     finger._send(T.MouseButtonPress, Qt.MouseButton.LeftButton)
     finger.up()
     assert tabs.currentIndex() == 2
+    dialog.close()
+
+
+# --- dialogs taller than the screen ---
+
+
+def tall_dialog() -> tuple[QDialog, QDialogButtonBox, QLineEdit]:
+    dialog = QDialog()
+    box = QVBoxLayout(dialog)
+    first = None
+    for i in range(6):
+        group = QGroupBox(f"group {i}")
+        inner = QVBoxLayout(group)
+        edit = QLineEdit()
+        edit.setMinimumHeight(80)
+        inner.addWidget(edit)
+        first = first or edit
+        box.addWidget(group)
+    box.addStretch(1)
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+    box.addWidget(buttons)
+    return dialog, buttons, first
+
+
+def test_tall_dialog_scrolls_above_its_buttons() -> None:
+    dialog, buttons, first = tall_dialog()
+    dialog.show()
+    app.processEvents()
+    assert dialog.layout().minimumSize().height() > 500
+    for _ in range(2):  # fitted at each show and rotation: only one scroll area
+        windows._fit_children(dialog, QRect(0, 0, 800, 400))
+    dialog.setMinimumSize(0, 0)
+    dialog.setGeometry(0, 0, 800, 400)
+    app.processEvents()
+    areas = dialog.findChildren(QScrollArea, windows.SCROLL_PAGE)
+    assert len(areas) == 1 and areas[0].isAncestorOf(first)
+    assert dialog.height() == 400
+    assert buttons.mapTo(dialog, buttons.rect().bottomLeft()).y() < 400
+    assert not areas[0].isAncestorOf(buttons)
+    assert areas[0].verticalScrollBar().maximum() > 0
+    first.setMinimumWidth(600)  # then turned to portrait: nothing is cut off
+    dialog.setGeometry(0, 0, 400, 800)
+    app.processEvents()
+    assert areas[0].horizontalScrollBar().maximum() == 0
+    dialog.close()
+
+
+def test_dialog_that_fits_stays_as_it_is() -> None:
+    dialog, _, _ = tall_dialog()
+    dialog.show()
+    windows._fit_children(dialog, QRect(0, 0, 800, 1400))
+    assert dialog.findChildren(QScrollArea) == []
     dialog.close()

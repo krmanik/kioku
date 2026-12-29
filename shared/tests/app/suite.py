@@ -775,6 +775,35 @@ def t_page_tap():
     return f"a drag scrolled {dragged} px, {len(clicks)} taps closed their windows"
 
 
+def t_tall_dialog():
+    """A dialog that needs more height than the screen (the filtered deck
+    dialog on a landscape iPad or phone): its contents scroll, its buttons
+    stay on the screen (windows._scroll_tall_dialog)."""
+    from aqt.qt import QDialog, QDialogButtonBox, QLineEdit, QVBoxLayout
+
+    dialog = QDialog(mw)
+    dialog.setWindowTitle("Kioku tall")
+    box = QVBoxLayout(dialog)
+    for _ in range(20):
+        edit = QLineEdit()
+        edit.setMinimumHeight(100)
+        box.addWidget(edit)
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+    box.addWidget(buttons)
+    dialog.show()
+    try:
+        yield Until(lambda: dialog.windowHandle() and dialog.windowHandle().isExposed(), 5, "dialog shown")
+        yield 0.5
+        height = dialog.screen().geometry().height()
+        bottom = buttons.mapTo(dialog, buttons.rect().bottomLeft()).y()
+        check(dialog.height() <= height + 1 and 0 < bottom < height,
+              f"window {dialog.height()}, buttons end at {bottom}, screen {height}")
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+    return f"buttons end at {bottom} of {height}"
+
+
 def t_editor_scroll_reset():
     """TestFlight (iPad16,6, 0.2.14, hardware keyboard): the Edit window's page
     stayed scrolled up, its toolbar gone and blank below. WebKit had scrolled
@@ -3151,6 +3180,7 @@ TESTS = [
     ("browse-scroll", t_browse_scroll),
     ("browse-keyboard", t_browse_keyboard),
     ("page-tap", t_page_tap),
+    ("tall-dialog", t_tall_dialog),
     ("numpad-done", t_numpad_done),
     ("number-minus", t_number_minus),
     ("study", t_study),

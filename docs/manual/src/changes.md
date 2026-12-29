@@ -22,6 +22,8 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
 - iPhone: after the keyboard closed in Browse, the editor could stay in the
   middle of the screen with a blank area below. It moves down now. Browse
   also opens without the keyboard; tap the search box to type.
+- Landscape iPads and phones: dialogs taller than the screen (the filtered
+  deck options) scroll, and their buttons stay on the screen.
 - iPad with a hardware keyboard: the page of the Edit window no longer stays
   scrolled away, with its toolbar gone and a blank area below.
 - iPhone, Android: the keyboard for Custom Study's "Increase today's new card

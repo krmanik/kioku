@@ -50,6 +50,7 @@ from PyQt6.QtWidgets import (
     QSpinBox,
     QTabBar,
     QTabWidget,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -283,6 +284,7 @@ def _fit_children(w: QWidget, avail: QRect) -> None:
             and child.sizeHint().width() > narrow * 0.6
         ):
             child.setWordWrap(True)
+    _scroll_tall_dialog(w, avail)
     layout = w.layout()
     if layout is not None and layout.totalMinimumSize().width() > narrow:
         # still too wide: let the window be narrower than its layout wants
@@ -407,6 +409,73 @@ def _scroll_area() -> QScrollArea:
         policy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     touchscroll.scroll_page(scroll)
     return scroll
+
+
+def _show_focus(w: QWidget) -> None:
+    """The keyboard took room: scroll the page to the field it types in."""
+    if sip.isdeleted(w):
+        return
+    field = w.focusWidget()
+    for area in w.findChildren(QScrollArea, SCROLL_PAGE):
+        if field is not None and area.isAncestorOf(field):
+            area.ensureWidgetVisible(field)
+
+
+class _TallContents(QWidget):
+    """Scrolls up and down only: as narrow as the screen, like the windows
+    _fit_children leaves without a size constraint."""
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(0, super().minimumSizeHint().height())
+
+
+def _scroll_tall_dialog(w: QWidget, avail: QRect) -> None:
+    """A dialog whose contents need more height than the screen has (the
+    filtered deck dialog on a landscape iPad, more of them on a landscape
+    phone): Qt made its window that tall, its buttons past the screen's
+    bottom. The contents above the buttons scroll instead."""
+    layout = w.layout()
+    if (
+        not isinstance(w, QDialog)
+        or isinstance(w, QMessageBox)
+        or not isinstance(layout, QVBoxLayout)
+        or w.findChild(QScrollArea, SCROLL_PAGE, Qt.FindChildOption.FindDirectChildrenOnly)
+        # a page's native view isn't clipped by the scroll area
+        or any(_is_web_view(c) for c in w.findChildren(QWidget))
+    ):
+        return
+    safe = _safe_area(w)
+    room = avail.height() - safe.top() - safe.bottom() - BAR_HEIGHT
+    if layout.minimumSize().height() <= room:
+        return
+    buttons = next(
+        (
+            i
+            for i in range(layout.count())
+            if isinstance(layout.itemAt(i).widget(), QDialogButtonBox)
+        ),
+        -1,
+    )
+    if buttons < 1:
+        return
+    page = _TallContents()
+    box = QVBoxLayout(page)
+    box.setContentsMargins(0, 0, 0, 0)
+    box.setSpacing(layout.spacing())
+    for _ in range(buttons):
+        stretch = layout.stretch(0)
+        item = layout.takeAt(0)
+        if item.widget() is not None:
+            box.addWidget(item.widget(), stretch, item.alignment())
+        elif item.layout() is not None:
+            inner = item.layout()
+            inner.setParent(None)
+            box.addLayout(inner, stretch)
+        else:
+            box.addItem(item)
+    scroll = _scroll_area()
+    scroll.setWidget(page)
+    layout.insertWidget(0, scroll, 1)
 
 
 def _is_small_dialog(w: QWidget, avail: QRect) -> bool:
@@ -935,6 +1004,8 @@ class WindowManager(QObject):
         current = w.contentsMargins()
         if (current.left(), current.top(), current.right(), current.bottom()) != margins:
             w.setContentsMargins(*margins)
+            if kbd > 0:
+                QTimer.singleShot(0, lambda: _show_focus(w))
         if titled:
             bar.place(safe)
             bar.show_keyboard_button(keyboard_overlap(w) > 0 and closes_keyboard(w))

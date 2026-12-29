@@ -1,6 +1,6 @@
 """One-finger scrolling in Qt's lists and tables (Browse's cards, its
 sidebar, the note type and add-on lists), and in the pages kioku.windows
-makes scroll (Preferences' tabs).
+makes scroll (Preferences' tabs, dialogs taller than the screen).
 
 Qt turns a touch it finds no use for into mouse events, and to a list a
 mouse drag means "select the rows it passes": scrolling Browse with a
