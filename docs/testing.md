@@ -93,6 +93,7 @@ removes it at the end:
 | sync-server | the local sync server starts on a free port, answers `/health`, stops |
 | python-packages, programs | numpy, Pillow, cryptography, PyMuPDF, QtPdf … import; the bundled programs run |
 | audio-mix | iOS: the audio session lets other apps play (issue #47), as set at the start and after a sound file and `{{tts}}`. That the music goes on shows only on an iPhone: the Simulator never interrupts another app |
+| media-folder-hidden | iOS: the files Settings › iPhone Storage would list for Kioku (the same walk) include no media; the media folder still reads and writes; Tools has Media Folder |
 | microphone | iOS: Info.plist has `NSMicrophoneUsageDescription` (issue #19); with the permission granted (`apptest.py ios-sim` grants it), one second recorded through `AVAudioRecorder` as an add-on does, then card audio's session restored. Never asks: on an iPhone that wasn't asked yet it checks the key only |
 | https | ankiweb.net answers with a verified certificate (`--no-network` skips) |
 

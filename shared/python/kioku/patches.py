@@ -57,10 +57,11 @@ def apply() -> None:
     aqt.utils._kioku_fit_tooltip = _fit_tooltip
     aqt.utils.tooltip.__code__ = _tooltip.__code__
 
-    from . import ankiconnect, backups, prefs
+    from . import ankiconnect, backups, mediafolder, prefs
 
     prefs.install()
     backups.install()
+    mediafolder.install()
     _patch_app()
     _patch_audio()
     _patch_profile_saving()

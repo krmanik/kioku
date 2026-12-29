@@ -49,6 +49,11 @@ Files › On My iPhone › **Kioku** shows:
 
 Don't change files in `Anki2/` while Kioku is open.
 
+The media folders (`collection.media`) are hidden there, because iPhone
+Storage in the Settings app lists every file it can see and froze with
+thousands of them. **Tools › Media Folder** opens the current profile's in
+the Files app.
+
 ## Termux: phone storage
 
 **Settings › Phone storage** asks for Android's all-files access and links

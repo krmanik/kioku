@@ -2818,6 +2818,52 @@ def t_ankiweb_service():
     return f"start, start, stop at once: app alive, service stopped (API {api})"
 
 
+def t_media_folder_hidden():
+    """TestFlight (iPhone18,3, 17 GB): Settings' storage page makes a row for
+    every file at most three folders deep in Documents, before it shows, and
+    froze with a big media folder. It leaves hidden folders out
+    (kioku.mediafolder); the walk here is the one of Settings."""
+    if sys.platform != "ios":
+        raise Skip(sys.platform)
+    import ctypes
+
+    import kioku_platform
+    from rubicon.objc import ObjCClass, ObjCInstance
+    from rubicon.objc.runtime import objc_id, send_message
+
+    from kioku_platform.webview import prop
+
+    media = mw.col.media.dir()
+    name = "kioku-storage-test.txt"
+    path = os.path.join(media, name)
+    with open(path, "w") as f:
+        f.write("x")
+    yield 0
+    try:
+        docs = kioku_platform.documents_dir()
+        walk = send_message(
+            prop(ObjCClass("NSFileManager"), "defaultManager"),
+            "enumeratorAtURL:includingPropertiesForKeys:options:errorHandler:",
+            ObjCClass("NSURL").fileURLWithPath(docs), None, 2 | 4, None,  # no packages, nothing hidden
+            restype=objc_id, argtypes=[objc_id, objc_id, ctypes.c_ulong, objc_id])
+        rows = []
+        while (url := send_message(walk, "nextObject", restype=objc_id, argtypes=[])) and url.value:
+            found = str(prop(ObjCInstance(url), "path"))
+            if not os.path.isdir(found):
+                rows.append(found)
+            elif send_message(walk, "level", restype=ctypes.c_ulong, argtypes=[]) >= 4:
+                send_message(walk, "skipDescendants", restype=None, argtypes=[])
+        check(any(r.endswith("/collection.anki2") for r in rows), "the walk doesn't reach the profile")
+        listed = [r for r in rows if "/collection.media/" in r or "/media.trash/" in r]
+        check(not listed, f"Settings lists {len(listed)} media files")
+        check(os.path.exists(path) and name in os.listdir(media), "the media file isn't there")
+    finally:
+        os.unlink(path)
+    check(any(a.objectName() == "kiokuMediaFolder" for a in mw.form.menuTools.actions()),
+          "no Media Folder in Tools")
+    return f"Settings lists {len(rows)} files, none of them media"
+
+
 def t_audio_mix():
     """Issue #47: card audio stopped the music of other apps, already when
     Kioku started. The session has to let others play, as set at the start
@@ -3212,6 +3258,7 @@ TESTS = [
     ("python-packages", t_python_packages),
     ("programs", t_programs),
     ("audio-mix", t_audio_mix),
+    ("media-folder-hidden", t_media_folder_hidden),
     ("microphone", t_microphone),
     ("main-window-keyboard", t_main_window_keyboard),
     ("main-keyboard-bar", t_main_keyboard_bar),

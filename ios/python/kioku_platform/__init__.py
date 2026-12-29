@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 import os
+import stat
 from typing import Any
 
 from rubicon.objc import Block, ObjCClass, at
@@ -24,6 +25,7 @@ __all__ = [
     "delete_cookies",
     "dev_allowed",
     "documents_dir",
+    "hide_folder",
     "install_done_bar",
     "install_menu_bar",
     "keep_awake",
@@ -112,6 +114,13 @@ def exclude_from_backup(path: str) -> None:
     url.setResourceValue_forKey_error_(
         ObjCClass("NSNumber").numberWithBool_(True), at("NSURLIsExcludedFromBackupKey"), None
     )
+
+
+def hide_folder(path: str) -> None:
+    """Settings and the Files app don't list it (kioku.mediafolder)."""
+    flags = os.stat(path).st_flags
+    if not flags & stat.UF_HIDDEN:
+        os.chflags(path, flags | stat.UF_HIDDEN)
 
 
 def dark_mode() -> bool:
