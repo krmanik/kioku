@@ -1818,3 +1818,21 @@ Not run: iOS 27.1 and iPad simulators, an iPad.
 
 Not run: iOS 27.1 and iPad simulators, the rest of the suite on the iPhone,
 an iPad, Android, Termux.
+
+## Freeze with an accessibility service, damaged Termux APK, camera permission (2027-01-01)
+
+| Check | Result |
+| --- | --- |
+| Android 13 emulator, a test service with spoken feedback that reads the window all the time, 12 dialogs opened from Python: before | ❌ frozen in 3 of 3 starts, `kioku.log` ends as in issue #48 |
+| The same with the fix | ✅ 0 of 5 |
+| `message-from-thread` without `guard_messages()` / with it | ❌ / ✅ |
+| Full in-app suite + crash sweep, Android 13 emulator | ✅ 76 passed, 16 skipped, 22/22 |
+| Kioku-Termux-0.2.15-arm64.apk from the release | SHA-256 as published, every file of the runtime readable |
+| Termux build with 4 KB of `libQt6WebEngineCore.so` overwritten, Android 13 emulator | ✅ new message, the log's SHA-256 is the APK's |
+| The good build installed over it | ✅ unpacked, Anki started with its add-on and profile |
+| Camera and Photos access, iPhone 16 Pro simulator, iOS 18.5: before / with the purpose strings | ❌ app ended by TCC / ✅ iOS asks |
+| Host tests | ✅ all passed |
+
+Not run: a real Android phone, the phones of issues #48 and #49, the in-app
+suite on iOS, an iOS build from source (the strings were added to the
+installed build).
