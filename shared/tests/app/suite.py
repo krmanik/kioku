@@ -2847,6 +2847,36 @@ def t_accessibility():
     return "service, no screen reader: Qt accessibility off" if state["enabled"] else "no service"
 
 
+def t_message_from_thread():
+    """Issues #22 and #48: Android's UI thread logged a Qt warning (an
+    accessibility service's query while a window opened) and waited for
+    Python, held by the main thread, which waited for the UI thread to make
+    the window's surface: the app froze. A message from another thread must
+    not wait, and still reach the handler (devtools, kioku.log)."""
+    if sys.platform != "android":
+        raise Skip(sys.platform)
+    import _kioku_android
+    from kioku import devtools
+
+    text = f"kioku test message {time.time()}"
+    log, seen = devtools._log, []
+
+    class Log:
+        def write(self, line):
+            seen.append((line, threading.current_thread() is threading.main_thread()))
+
+    devtools._log = Log()
+    try:
+        # keeps Python's lock while the other thread logs
+        logged = _kioku_android.message_from_thread(text, 3000)
+        yield Until(lambda: any(text in line for line, _ in seen), 10, "the message in the log")
+    finally:
+        devtools._log = log
+    check(logged, "the other thread waited for Python")
+    check([m for line, m in seen if text in line] == [True], f"delivered: {seen}")
+    return "logged without waiting, delivered on the main thread"
+
+
 def t_ankiweb_service():
     """A sync that ends at once stopped KiokuAnkiWebService before Android's
     UI thread had run its startForeground(); Android 11 and older then
@@ -3328,6 +3358,7 @@ TESTS = [
     ("touch-cancel-dialog", t_touch_cancel_dialog),
     ("picker-double-tap", t_picker_double_tap),
     ("accessibility", t_accessibility),
+    ("message-from-thread", t_message_from_thread),
     ("ankiweb-service", t_ankiweb_service),
     ("addon-window", t_addon_window),
     ("safe-mode-request", t_safe_mode_request),

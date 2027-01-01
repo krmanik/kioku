@@ -22,6 +22,7 @@ __all__ = [
     "delete_cookies",
     "dev_allowed",
     "documents_dir",
+    "guard_messages",
     "keep_awake",
     "launch_ankidroid",
     "move_to_back",
@@ -39,6 +40,16 @@ __all__ = [
 ]
 
 HOME = os.path.expanduser("~")
+
+
+def guard_messages() -> None:
+    """Call after qInstallMessageHandler(): a Qt message from another thread
+    (Android's UI thread) reaches the handler later, on the main thread,
+    instead of waiting for Python there. The main thread may hold Python's
+    lock while it waits for the UI thread: both froze (issues #22, #48)."""
+    import _kioku_android
+
+    _kioku_android.guard_messages()
 
 
 # the system CA certificates; the APEX copy is updated with Conscrypt

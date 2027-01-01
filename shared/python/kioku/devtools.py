@@ -43,6 +43,10 @@ def install() -> None:
     global _log
     _log = sys.stderr  # kioku.__main__'s log file + system log
     qInstallMessageHandler(_qt_message)
+    # Android: its UI thread logs Qt messages too, and must not wait for Python
+    guard = getattr(platform, "guard_messages", None)
+    if guard:
+        guard()
     # Android: the launch intent's extra is sometimes dropped right after an
     # install, so tools/run_device.sh also leaves Documents/.kioku-dev
     if not os.environ.get("KIOKU_DEV") and not os.path.exists(os.path.join(DOCUMENTS, ".kioku-dev")):

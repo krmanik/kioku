@@ -10,6 +10,10 @@
 //                                              JSON string in, a string out) on
 //                                              Qt's main thread while the Java
 //                                              side waits
+//   guard_messages()                           after qInstallMessageHandler():
+//                                              other threads' Qt messages don't
+//                                              wait for Python
+//   message_from_thread(text: str, ms: int) -> bool   for the in-app tests
 
 #include <Python.h>
 
@@ -24,6 +28,7 @@
 
 #include <iterator>
 #include <memory>
+#include <thread>
 
 #include <android/log.h>
 #include <dlfcn.h>
@@ -181,11 +186,67 @@ static PyObject *py_set_request_handler(PyObject *, PyObject *args) {
     Py_RETURN_NONE;
 }
 
+// PyQt's message handler waits for the GIL on the thread that logs. Qt's main
+// thread may hold the GIL while it waits for Android's UI thread: a window
+// shown from Python waits in QAndroidPlatformOpenGLWindow::eglSurface() for
+// its surface. When the UI thread then logged a Qt warning ("Failed to acquire
+// deadlock protector ...", for an accessibility service's query), both waited
+// for each other and the app froze (GitHub issues #22 and #48). Messages from
+// threads that would have to wait go to Python on Qt's main thread later.
+static QtMessageHandler python_messages = nullptr;
+
+static void guarded_message(QtMsgType type, const QMessageLogContext &context, const QString &msg) {
+    QCoreApplication *app = QCoreApplication::instance();
+    if (!app || QThread::currentThread() == app->thread() || PyGILState_Check()) {
+        python_messages(type, context, msg);
+        return;
+    }
+    if (type == QtFatalMsg) {
+        // Qt aborts when this returns: too late for Python
+        __android_log_print(ANDROID_LOG_FATAL, "Kioku", "Qt: %s", qUtf8Printable(msg));
+        return;
+    }
+    QByteArray file(context.file), function(context.function), category(context.category);
+    int line = context.line;
+    QMetaObject::invokeMethod(app, [=]() {
+        if (python_messages) {
+            QMessageLogContext copy(file.constData(), line, function.constData(), category.constData());
+            python_messages(type, copy, msg);
+        }
+    }, Qt::QueuedConnection);
+}
+
+static PyObject *py_guard_messages(PyObject *, PyObject *) {
+    QtMessageHandler installed = qInstallMessageHandler(guarded_message);
+    if (installed != guarded_message) {
+        python_messages = installed;
+    }
+    Py_RETURN_NONE;
+}
+
+// Logs a Qt warning on another thread while this one keeps the GIL. False if
+// the other thread was still waiting after ms.
+static PyObject *py_message_from_thread(PyObject *, PyObject *args) {
+    const char *text;
+    int ms;
+    if (!PyArg_ParseTuple(args, "si", &text, &ms)) {
+        return nullptr;
+    }
+    auto done = std::make_shared<QSemaphore>();
+    std::thread([done, message = QByteArray(text)]() {
+        qWarning("%s", message.constData());
+        done->release();
+    }).detach();
+    return PyBool_FromLong(done->tryAcquire(1, ms));
+}
+
 static PyMethodDef methods[] = {
     {"call", py_call, METH_VARARGS, "Call KiokuBridge.call(method, args_json)."},
     {"view_handle", py_view_handle, METH_VARARGS, "Global ref to a web view's View."},
     {"set_handler", py_set_handler, METH_VARARGS, "Set the event callback."},
     {"set_request_handler", py_set_request_handler, METH_VARARGS, "Set the request callback."},
+    {"guard_messages", py_guard_messages, METH_NOARGS, "Keep other threads' Qt messages from waiting for Python."},
+    {"message_from_thread", py_message_from_thread, METH_VARARGS, "Test: log a Qt warning on another thread."},
     {nullptr, nullptr, 0, nullptr},
 };
 

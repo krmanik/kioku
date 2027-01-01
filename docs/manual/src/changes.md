@@ -41,6 +41,10 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
   after some starts. The bars follow their contents, also after a rotation.
 - Small phones: the four answer buttons fit the screen; Easy ran off its
   right edge.
+- Android: no more freeze when a window opens, such as the log-in window after
+  tapping Sync, while an accessibility service (some password managers and
+  phone makers' tools) is on
+  ([issue #48](https://github.com/krmanik/kioku/issues/48)).
 - Android: with **User interface size** (Preferences) or zoom (View) at
   anything but 100%, pages were laid out for a desktop's width and ran off
   the screen. They fit it now.
