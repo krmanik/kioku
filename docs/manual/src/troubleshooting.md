@@ -83,6 +83,17 @@ Use the buttons on the error screen: **Retry**, **Safe mode** (Anki without
 add-ons), **Repair runtime** (decks kept), **Share log**. See
 [Termux desktop](using/termux.md#if-start-up-fails).
 
+### "Kioku's app file on this phone is damaged"
+
+The phone can't read the runtime inside the app (`invalid code lengths set`
+and similar messages in 0.2.15 and older). Retry and Repair runtime read the
+same file again, so they don't help. Download the APK again from
+[GitHub Releases](https://github.com/krmanik/kioku/releases) and install it
+over the installed app. Don't uninstall Kioku first: that deletes your decks.
+
+If the message stays, tap **Share log** and compare its SHA-256 with the one in
+the release's `SHA256SUMS-termux.txt`.
+
 ### A Linux app doesn't scroll or select as expected
 
 Switch Settings › Touch screen / Mouse pad. See

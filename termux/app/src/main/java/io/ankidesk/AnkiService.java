@@ -105,6 +105,12 @@ public class AnkiService extends Service {
                 Session.installing(new Prefix.Progress());
                 prefix.install(this, Session::installing);
             }
+        } catch (Prefix.DamagedException e) {
+            Log.e(TAG, "The bundled runtime is damaged: " + e.details, e);
+            Session.fail("Kioku's app file on this phone is damaged. Download the APK again and install it "
+                    + "over this one, without uninstalling: your decks are kept.", e.details);
+            stopSelfQuietly();
+            return;
         } catch (Exception e) {
             Log.e(TAG, "Runtime installation failed", e);
             Session.fail("Could not unpack the runtime: " + e.getMessage(), "");

@@ -45,6 +45,9 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
   tapping Sync, while an accessibility service (some password managers and
   phone makers' tools) is on
   ([issue #48](https://github.com/krmanik/kioku/issues/48)).
+- Termux: when the app file on the phone is damaged, the first start says so
+  and what to do; **Share log** then has the details
+  ([issue #49](https://github.com/krmanik/kioku/issues/49)).
 - Android: with **User interface size** (Preferences) or zoom (View) at
   anything but 100%, pages were laid out for a desktop's width and ran off
   the screen. They fit it now.

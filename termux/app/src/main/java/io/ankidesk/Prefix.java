@@ -14,6 +14,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -21,11 +22,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Properties;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
 import java.util.zip.ZipInputStream;
 
 /** The bundled Termux prefix: where it lives, whether it is intact, and its installation. */
@@ -67,6 +71,17 @@ final class Prefix {
         long bytesDone, bytesTotal;
         int filesDone, filesTotal;
         long etaMillis = -1;
+    }
+
+    /** The bundled runtime can't be read: retrying or repairing reads the same bytes again. */
+    static final class DamagedException extends IOException {
+        /** What to share: where it failed and which APK this is. */
+        final String details;
+
+        DamagedException(IOException cause, String details) {
+            super(cause.getMessage(), cause);
+            this.details = details;
+        }
     }
 
     interface ProgressListener {
@@ -144,10 +159,12 @@ final class Prefix {
         long start = SystemClock.elapsedRealtime(), lastReport = 0;
         p.stage = "Unpacking";
 
+        String reading = "the start of the runtime";
         try (ZipInputStream zip = new ZipInputStream(ctx.getAssets().open(BOOTSTRAP_ASSET))) {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null) {
                 String name = entry.getName();
+                reading = name;
                 if (name.equals("MANIFEST.txt"))
                     continue;
                 if (name.equals("SYMLINKS.txt")) {
@@ -189,6 +206,14 @@ final class Prefix {
                     lastReport = now;
                 }
             }
+        } catch (ZipException | EOFException e) {
+            // Only reading the bundled zip throws these, not writing the files
+            deleteRecursive(staging);
+            p.stage = "Checking the app file";
+            p.bytesTotal = 0;
+            listener.onProgress(p);
+            throw new DamagedException(e, e + "\nin or after " + reading + " (file " + (p.filesDone + 1) + " of "
+                    + p.filesTotal + ", " + p.bytesDone + " bytes unpacked)\n" + describeApk(ctx));
         }
 
         p.stage = "Linking";
@@ -238,6 +263,24 @@ final class Prefix {
         deleteRecursive(old);
         home.mkdirs();
         Log.i(TAG, "Installed bootstrap into " + prefix);
+    }
+
+    /** The installed APK's size and SHA-256 (SHA256SUMS-termux.txt of the release has the right one) and the phone. */
+    private static String describeApk(Context ctx) {
+        File apk = new File(ctx.getApplicationInfo().sourceDir);
+        StringBuilder sb = new StringBuilder("Kioku " + apkVersion(ctx) + ", " + apk.length() + " bytes\nSHA-256 ");
+        try (InputStream in = new FileInputStream(apk)) {
+            MessageDigest sha = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[1 << 16];
+            int n;
+            while ((n = in.read(buf)) > 0)
+                sha.update(buf, 0, n);
+            for (byte b : sha.digest())
+                sb.append(String.format("%02x", b));
+        } catch (IOException | GeneralSecurityException e) {
+            sb.append("unknown: ").append(e);
+        }
+        return sb + "\n" + Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE + "\n";
     }
 
     private void keepInstalledApps() {
