@@ -30,6 +30,8 @@ All releases: [GitHub Releases](https://github.com/krmanik/kioku/releases).
   `collection.media` folder; **Tools › Check Media › View Files** opens it.
 - Check Media's report and other read-only texts scroll with a finger; a drag
   selected the text. Hold, then drag to select.
+- iPhone, iPad: the app no longer closes when an add-on or a page uses the
+  camera or saves a picture to Photos. iOS asks for permission the first time.
 - iPad with a hardware keyboard: the page of the Edit window no longer stays
   scrolled away, with its toolbar gone and a blank area below.
 - iPhone, Android: the keyboard for Custom Study's "Increase today's new card

@@ -85,6 +85,14 @@
     <key>NSMicrophoneUsageDescription</key>
     <string>Add-ons can record your voice, for example to compare your pronunciation or to add recordings to notes.</string>
 
+    <!-- "Take Photo" in a page's or add-on's file field, and saving a
+         picture to Photos: iOS ends the app without these too. iOS asks
+         once, at the first use; Kioku itself uses neither. -->
+    <key>NSCameraUsageDescription</key>
+    <string>Add-ons and card pages can take a picture with the camera when you choose it, for example to add it to a note.</string>
+    <key>NSPhotoLibraryAddUsageDescription</key>
+    <string>Pictures you choose to save, for example from a card, are added to your photo library.</string>
+
     <!-- Preferences › Advanced › Background (kioku_platform/location.py):
          location updates keep add-on servers such as AnkiConnect
          answering after Kioku leaves the foreground (issue #21) -->
